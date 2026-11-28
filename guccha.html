@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guccha (गुच्चा) – Kames</title>
+<meta name="description" content="Guccha, the traditional Nepali marble game. Flick your shooter and knock the marbles out of the circle. Play the computer or a friend.">
+<link rel="icon" href="icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300;12..96,600&family=Instrument+Sans:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#E4E0EE;--ink:#201A33;--mute:#6B6483;--accent:#4A35FF;--surface:#F3F1F8;--line:#C9C3DB;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#16122A;--ink:#EDEAF8;--mute:#9189B0;--accent:#9C8CFF;--surface:#221C3D;--line:#342D55}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;line-height:1.5;min-height:100%}
+main{max-width:520px;margin:0 auto;padding:28px 18px 36px;text-align:center}
+h1{font-family:'Bricolage Grotesque',sans-serif;font-weight:300;font-size:clamp(40px,12vw,56px);letter-spacing:-.03em;line-height:1.05}
+.sub{color:var(--mute);font-size:15px;margin-top:4px}
+#score{display:flex;justify-content:space-between;gap:10px;margin:18px 0 8px;font-size:15px}
+#score span{background:var(--surface);border:1.5px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--mute)}
+#score span.on{color:var(--ink);border-color:var(--ink)}
+.field{position:relative;border-radius:22px;border:1.5px solid var(--line);background:var(--surface);overflow:hidden;touch-action:none}
+canvas{display:block;width:100%;height:auto}
+#status{min-height:26px;margin:12px 0 4px;font-size:15px;color:var(--mute)}
+.pill{display:inline-block;border:1.5px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:10px 20px;font:inherit;font-size:17px;cursor:pointer;margin:5px}
+.pill.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#setup,#over{position:absolute;inset:0;background:var(--surface);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px}
+#setup p{color:var(--mute);font-size:15px}
+#setup p.strong{color:var(--ink)}
+#over{background:color-mix(in srgb,var(--surface) 88%,transparent)}
+#over strong{font-family:'Bricolage Grotesque',sans-serif;font-weight:600;font-size:24px}
+.foot{color:var(--mute);font-size:13px;margin-top:26px}
+a{color:inherit}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Guccha</h1>
+  <p class="sub">गुच्चा · Flick your marble. Knock the marbles out of the circle.</p>
+  <div id="score"><span id="s1">You 0</span><span id="s0">Computer 0</span></div>
+  <div class="field" id="field">
+    <canvas id="cv" width="480" height="640"></canvas>
+    <div id="setup">
+      <p>Guccha is a traditional Nepali marble game. Players flick a shooter marble to knock the marbles out of the circle.</p>
+      <p class="strong">Press below the circle, pull back and let go to flick. Knock one out and shoot again. The most marbles wins.</p>
+      <button class="pill on" id="vsCpu">Play the computer</button>
+      <button class="pill" id="vs2">2 players, one phone</button>
+    </div>
+    <div id="over" hidden><strong id="overMsg"></strong><span style="color:var(--mute)">Tap to play again</span></div>
+  </div>
+  <p id="status">&nbsp;</p>
+  <p class="foot"><a href="kames.html" id="back">← Kames</a> · © <span class="yr" data-start="2026">2026</span> Kart Production. All rights reserved.</p>
+</main>
+<script>
+/* ---------- game rules and physics (kept free of the page so they can be tested) ---------- */
+var GUC=(function(){
+  var COLORS=["#E8553D","#3DA5D9","#47B881","#F2B134","#9B6BD6","#E77FA6"];
+  function Game(w,h){
+    this.w=w;this.h=h;this.cx=w/2;this.cy=h*0.40;this.R=Math.min(w*0.42,h*0.30);this.r=this.R/8;
+    this.targets=[];this.shooter=null;this.moving=false;this.rest=0;
+    var i=0;
+    for(var row=0;row<4;row++){var n=4-row;for(var k=0;k<n;k++){
+      this.targets.push({x:this.cx+(k-(n-1)/2)*2.05*this.r,y:this.cy+(row-1.5)*2.05*.866*this.r,vx:0,vy:0,col:COLORS[i++%COLORS.length]});}}
+    this.spawn();
+  }
+  Game.prototype.rad=function(b){return b===this.shooter?this.r*1.2:this.r};
+  Game.prototype.spawn=function(){this.shooter={x:this.cx,y:Math.max(this.cy+this.R+this.r*5,this.h*0.84),vx:0,vy:0};this.moving=false};
+  Game.prototype.fire=function(angle,power){var v=power*this.R*5.2;this.shooter.vx=Math.cos(angle)*v;this.shooter.vy=Math.sin(angle)*v;this.moving=true;this.rest=0};
+  Game.prototype.collide=function(a,b){
+    var ra=this.rad(a),rb=this.rad(b),dx=b.x-a.x,dy=b.y-a.y,d2=dx*dx+dy*dy,rs=ra+rb;
+    if(d2>=rs*rs||d2===0)return;
+    var d=Math.sqrt(d2),nx=dx/d,ny=dy/d,ma=ra*ra,mb=rb*rb,ov=rs-d;
+    a.x-=nx*ov*mb/(ma+mb);a.y-=ny*ov*mb/(ma+mb);b.x+=nx*ov*ma/(ma+mb);b.y+=ny*ov*ma/(ma+mb);
+    var rvn=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(rvn>0)return;
+    var j=-(1+.94)*rvn/(1/ma+1/mb);
+    a.vx-=j*nx/ma;a.vy-=j*ny/ma;b.vx+=j*nx/mb;b.vy+=j*ny/mb;
+  };
+  // one frame; returns true when everything has been still for a moment
+  Game.prototype.step=function(dt){
+    var all=this.targets.concat([this.shooter]),steps=3,hs=dt/steps,self=this;
+    for(var s=0;s<steps;s++){
+      all.forEach(function(b){
+        b.x+=b.vx*hs;b.y+=b.vy*hs;var rr=self.rad(b);
+        if(b.x<rr){b.x=rr;b.vx=Math.abs(b.vx)*.6}else if(b.x>self.w-rr){b.x=self.w-rr;b.vx=-Math.abs(b.vx)*.6}
+        if(b.y<rr){b.y=rr;b.vy=Math.abs(b.vy)*.6}else if(b.y>self.h-rr){b.y=self.h-rr;b.vy=-Math.abs(b.vy)*.6}
+      });
+      for(var i=0;i<all.length;i++)for(var j=i+1;j<all.length;j++)this.collide(all[i],all[j]);
+    }
+    var f=Math.exp(-1.7*dt),lim=this.R*.05,still=true;
+    all.forEach(function(b){b.vx*=f;b.vy*=f;if(b.vx*b.vx+b.vy*b.vy<lim*lim){b.vx=0;b.vy=0}else still=false});
+    if(still){this.rest+=dt;return this.rest>.35}
+    this.rest=0;return false;
+  };
+  // after everything stopped: marbles whose centre is outside the circle are won; returns {outs, inside}
+  Game.prototype.settle=function(){
+    var self=this,outs=this.targets.filter(function(b){return Math.hypot(b.x-self.cx,b.y-self.cy)>self.R});
+    this.targets=this.targets.filter(function(b){return outs.indexOf(b)<0});
+    var inside=Math.hypot(this.shooter.x-this.cx,this.shooter.y-this.cy)<this.R;
+    this.moving=false;return{outs:outs.length,inside:inside};
+  };
+  return{Game:Game};
+})();
+
+/* ---------- the page ---------- */
+(function(){
+  if(typeof document==="undefined")return;
+  var $=function(i){return document.getElementById(i)};
+  var cv=$("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
+  var cpu=true,phase=0,turn=0,won=[0,0],g=null,aiming=null,overAt=0,aiT=0;
+  var PCOL=["#E8553D","#3DA5D9"];
+  function nm(i){return cpu?(i===1?"Computer":"You"):"Player "+(i+1)}
+  function paint(){
+    $("s1").textContent=nm(1)+" "+won[1];$("s0").textContent=nm(0)+" "+won[0];
+    $("s1").className=phase===1&&turn===1?"on":"";$("s0").className=phase===1&&turn===0?"on":"";
+  }
+  function status(t){$("status").textContent=t||"\u00a0"}
+  function start(c){cpu=c;won=[0,0];turn=0;g=new GUC.Game(W,H);phase=1;$("setup").hidden=true;$("over").hidden=true;paint();prompt()}
+  function prompt(){
+    if(cpu&&turn===1){status("Computer is aiming…");clearTimeout(aiT);aiT=setTimeout(aiShoot,900)}
+    else status(nm(turn)+": press below the circle, pull back and let go");
+  }
+  function aiShoot(){
+    if(phase!==1||!g||g.moving)return;
+    g.shooter.x=g.cx+(Math.random()-.5)*g.R*1.4;
+    var s=g.shooter,t=g.targets.reduce(function(a,b){return Math.hypot(b.x-s.x,b.y-s.y)<Math.hypot(a.x-s.x,a.y-s.y)?b:a});
+    g.fire(Math.atan2(t.y-s.y,t.x-s.x)+(Math.random()-.5)*.12,.6+Math.random()*.3);
+    status("Computer shoots…");
+  }
+  function settle(){
+    var res=g.settle();won[turn]+=res.outs;
+    if(!g.targets.length){
+      phase=2;var a=won[0],b=won[1],m=a===b?"A draw!":nm(a>b?0:1)+(cpu&&a>b?" win":" wins")+"!";
+      if(cpu)try{var all=JSON.parse(localStorage.getItem("kames.scores.v1"))||{},s=all.guccha||{w:0,l:0,d:0};if(a===b)s.d++;else if(a>b)s.w++;else s.l++;all.guccha=s;localStorage.setItem("kames.scores.v1",JSON.stringify(all))}catch(e){}
+      $("overMsg").textContent=m+" ("+a+" – "+b+")";$("over").hidden=false;overAt=Date.now();paint();status("");return;
+    }
+    var again=res.outs>0&&!res.inside;
+    var msg=(res.outs>0?nm(turn)+": +"+res.outs:nm(turn))+" · "+(res.inside?"The shooter stayed in the circle":res.outs===0?"No marble out":"Shoot again")+(again?"":" · Turn passes");
+    if(!again)turn=1-turn;g.spawn();paint();prompt();
+    var keep=msg;setTimeout(function(){if(phase===1&&!g.moving&&$("status").textContent.indexOf("Computer is aiming")<0)status(keep+" — "+nm(turn)+" to shoot")},0);
+  }
+  /* input */
+  function pos(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+  cv.addEventListener("pointerdown",function(e){
+    if(phase!==1||!g||g.moving||(cpu&&turn===1))return;
+    var p=pos(e);if(p.y<=g.cy+g.R+g.r*2)return;
+    cv.setPointerCapture(e.pointerId);g.shooter.x=Math.max(g.r*1.5,Math.min(W-g.r*1.5,p.x));aiming={d:p,c:p};e.preventDefault();
+  });
+  cv.addEventListener("pointermove",function(e){if(aiming)aiming.c=pos(e)});
+  function release(e){
+    if(!aiming)return;var a=aiming;aiming=null;
+    var dx=a.d.x-a.c.x,dy=a.d.y-a.c.y,L=Math.hypot(dx,dy);
+    if(L>g.R*.12)g.fire(Math.atan2(dy,dx),Math.min(1,L/(g.R*2)));
+  }
+  cv.addEventListener("pointerup",release);cv.addEventListener("pointercancel",function(){aiming=null});
+  $("over").addEventListener("click",function(){if(Date.now()-overAt>500){phase=0;$("over").hidden=true;$("setup").hidden=false;status("");won=[0,0];paint()}});
+  $("vsCpu").onclick=function(){start(true)};$("vs2").onclick=function(){start(false)};
+  /* drawing */
+  function ball(x,y,r,col,ring){
+    ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=col;ctx.fill();
+    ctx.lineWidth=r*.14;ctx.strokeStyle=ring||"rgba(0,0,0,.2)";ctx.stroke();
+    ctx.beginPath();ctx.arc(x-r*.32,y-r*.32,r*.28,0,7);ctx.fillStyle="rgba(255,255,255,.6)";ctx.fill();
+  }
+  var cs=getComputedStyle(document.documentElement);
+  function draw(){
+    var line=cs.getPropertyValue("--line").trim()||"#C9C3DB",mute=cs.getPropertyValue("--mute").trim()||"#6B6483",ink=cs.getPropertyValue("--ink").trim()||"#201A33";
+    ctx.clearRect(0,0,W,H);
+    if(g){
+      ctx.beginPath();ctx.arc(g.cx,g.cy,g.R,0,7);ctx.fillStyle="rgba(128,120,160,.12)";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=line;ctx.stroke();
+      var ly=g.shooter.y;ctx.setLineDash([10,12]);ctx.beginPath();ctx.moveTo(g.r,ly+g.r*1.8);ctx.lineTo(W-g.r,ly+g.r*1.8);ctx.lineWidth=2;ctx.strokeStyle=line;ctx.stroke();ctx.setLineDash([]);
+      g.targets.forEach(function(b){ball(b.x,b.y,g.r,b.col)});
+      ball(g.shooter.x,g.shooter.y,g.r*1.2,PCOL[turn],ink);
+      if(aiming){
+        var dx=aiming.d.x-aiming.c.x,dy=aiming.d.y-aiming.c.y,L=Math.hypot(dx,dy);
+        ctx.strokeStyle=mute;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(aiming.d.x,aiming.d.y);ctx.lineTo(aiming.c.x,aiming.c.y);ctx.stroke();
+        if(L>1){var len=Math.min(1,L/(g.R*2))*g.R*1.6,ux=dx/L,uy=dy/L;
+          ctx.setLineDash([4,10]);ctx.strokeStyle=PCOL[turn];ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(g.shooter.x,g.shooter.y);ctx.lineTo(g.shooter.x+ux*len,g.shooter.y+uy*len);ctx.stroke();ctx.setLineDash([])}
+      }
+    }
+  }
+  var last=0;
+  function frame(t){
+    var dt=last?Math.min((t-last)/1000,.033):0;last=t;
+    if(phase===1&&g&&g.moving&&g.step(dt))settle();
+    draw();requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);paint();
+  if(/from=app/.test(location.search)){$("back").href="app.html";$("back").textContent="← Home"}
+  document.querySelectorAll(".yr").forEach(function(e){var s=+e.dataset.start||2026,y=new Date().getFullYear();e.textContent=y>s?s+"–"+y:s});
+})();
+</script>
+</body>
+</html>
