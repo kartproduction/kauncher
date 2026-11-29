@@ -20,6 +20,12 @@ a{color:var(--mute);font-size:14px}
 #setup p{color:var(--mute);font-size:15px;line-height:1.4}
 button{font:inherit;font-size:19px;color:var(--bg);background:var(--ink);border:1.5px solid var(--ink);border-radius:50px;padding:12px 26px}
 button.o{background:transparent;color:var(--ink);border-color:var(--line)}
+.row2{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.row2 button{font-size:15px;padding:8px 16px}
+#rec{font-size:13px}
+.lnk{border:0!important;padding:0!important;min-width:0!important;font-size:14px!important;color:var(--mute)!important;background:none!important;text-decoration:underline;border-radius:0!important}
+[hidden]{display:none!important}
+.foot{color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
@@ -27,14 +33,31 @@ button.o{background:transparent;color:var(--ink);border-color:var(--line)}
 <p class="sub">Hold the waist. Throw your opponent.</p>
 <div id="wrap"><canvas id="cv" aria-label="Keshey wrestling game. Tap your side to push."></canvas>
 <div id="setup"><p>Keshey is the traditional wrestling of Bhutan. Two wrestlers grab each other’s belts and try to throw the other down.</p>
-<p><b>Tap your side to push.</b> Tap too fast and you lose your balance and fall. First to win 2 rounds wins.</p>
+<p><b>Tap your side to push.</b> Tap too fast and you lose your balance and fall. The first to win the rounds below takes the match.</p>
+<p>Computer level</p><div class="row2" id="lv"></div><p>Match length</p><div class="row2" id="tw"></div><p id="rec"></p>
 <button id="c1">Play the computer</button><button id="c2" class="o">2 players, one phone</button></div></div>
-<a href="kames.html" id="back">← Kames</a>
+<p class="foot"><a href="kames.html" id="back">← Kames</a> · <button class="lnk" id="snd"></button></p>
 <script>
 var $=function(i){return document.getElementById(i)};
+/* sound, haptics and computer level: shared by the Kames web games */
+var dark=matchMedia("(prefers-color-scheme:dark)");
+var KG=(function(){var muted=false,ac=null;try{muted=localStorage.getItem("kames.mute")==="1"}catch(e){}
+  return{beep:function(f,d,type,v){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();
+      o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.05;o.connect(g);g.connect(ac.destination);o.start();
+      g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}},
+    buzz:function(n){if(!muted&&navigator.vibrate)navigator.vibrate(n)},
+    isMuted:function(){return muted},
+    toggle:function(){muted=!muted;try{localStorage.setItem("kames.mute",muted?"1":"0")}catch(e){}return muted}}})();
+var LEVELS=["Easy","Normal","Hard"],level=1;
+try{var _l=localStorage.getItem("kames.level");if(_l!==null&&+_l>=0&&+_l<=2)level=+_l}catch(e){}
+function levelRow(id,onC,offC){var r=document.getElementById(id);LEVELS.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.className=level===i?onC:offC;
+  b.onclick=function(){level=i;try{localStorage.setItem("kames.level",i)}catch(e){}[].forEach.call(r.children,function(c,j){c.className=j===i?onC:offC})};r.appendChild(b)})}
+function soundBtn(){var b=document.getElementById("snd");function l(){b.textContent="Sound: "+(KG.isMuted()?"off":"on")}b.onclick=function(){KG.toggle();l()};l()}
 var cv=$("cv"),cx=cv.getContext("2d"),W,H,D;
 var cpu=true,w=[0,0],round=1,state="setup",p=0,v=0,B=[1,1],lastTap=[0,0],readyAt=0,fightAt=0,ai=0,last=0,msg="",over=0;
-var COL=["#E8553D","#3DA5D9"];
+var COL=["#E8553D","#3DA5D9"],TW=2,FLAGS=["#3DA5D9","#EDEAF8","#E8553D","#6BBF59","#F2B134"];
+function rec(){var s={};try{s=(JSON.parse(localStorage.getItem("kames.scores.v1"))||{}).keshey||{}}catch(e){}$("rec").textContent=(s.w||0)+(s.l||0)?"Against the computer: won "+(s.w||0)+", lost "+(s.l||0):""}
+function saveRec(win){try{var a=JSON.parse(localStorage.getItem("kames.scores.v1"))||{},s=a.keshey||{w:0,l:0,d:0};if(win===0)s.w++;else s.l++;a.keshey=s;localStorage.setItem("kames.scores.v1",JSON.stringify(a))}catch(e){}}
 function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
 function fit(){D=Math.min(devicePixelRatio||1,2);var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0)}
 function names(i){return cpu?(i?"Computer":"You"):"Player "+(i+1)}
@@ -42,13 +65,14 @@ function startRound(){p=0;v=0;B=[1,1];lastTap=[0,0];state="ready";readyAt=perfor
 function startMatch(c){cpu=c;w=[0,0];round=1;$("setup").style.display="none";startRound()}
 function tap(i){                               // 0 = bottom player, 1 = top player
   if(state!=="fight")return;
-  var o=1-i;B[i]-=.09;lastTap[i]=performance.now();
+  var o=1-i;B[i]-=.09;lastTap[i]=performance.now();KG.beep(200+Math.round((1-B[i])*140),.05,"square",.025);KG.buzz(8);
   v+=(i?-1:1)*.55*(1+(1-B[o])*1.2);            // weaker balance in the opponent = easier to push
 }
 function endRound(win,why){
   state="round";over=performance.now();w[win]++;
   msg=names(win)+(win||!cpu?" throws ":" throw ")+names(1-win)+" ("+why+")";
-  if(w[win]===2){state="match";msg=names(win)+(cpu&&!win?" win":" wins")+" the match!"}
+  KG.buzz(30);KG.beep(win?330:520,.18,"triangle",.06);
+  if(w[win]===TW){state="match";msg=names(win)+(cpu&&!win?" win":" wins")+" the match!";if(cpu)saveRec(win);KG.beep(win?262:784,.4,"sine",.07);rec()}
 }
 function step(dt,now){
   if(state==="ready"&&now-readyAt>1200){state="fight";fightAt=now}
@@ -56,7 +80,7 @@ function step(dt,now){
   for(var i=0;i<2;i++)B[i]=Math.min(1,B[i]+(now-lastTap[i]>250?.35:.05)*Math.max(.2,1-(now-fightAt)/18000)*dt);   // wrestlers tire, so a round cannot stall
   if(now-fightAt>15000){B[0]-=.12*dt;B[1]-=.12*dt}   // long bouts end: both wrestlers run out of breath
   p+=v*dt;v*=Math.exp(-3*dt);
-  if(cpu&&now>ai){if(B[1]>.4)tap(1);ai=now+(B[1]>.6?230:330)+Math.random()*140}
+  if(cpu&&now>ai){if(B[1]>[.5,.4,.3][level])tap(1);ai=now+(B[1]>.6?[300,230,180][level]:[400,330,260][level])+Math.random()*140}
   if(B[0]<=0)endRound(1,"lost balance");else if(B[1]<=0)endRound(0,"lost balance");
   else if(p>=1)endRound(0,"out of the ring");else if(p<=-1)endRound(1,"out of the ring");
 }
@@ -68,8 +92,11 @@ function say(t,y,size,col,both){
 function draw(now){
   var ink=css("--ink"),mute=css("--mute"),line=css("--line"),cxm=W/2,cy=H/2,R=Math.min(W,H)*.4,r=R*.28;
   cx.clearRect(0,0,W,H);
-  cx.lineWidth=2;cx.strokeStyle=line;cx.beginPath();cx.arc(cxm,cy,R,0,7);cx.stroke();      // the ring of spectators
-  cx.setLineDash([4,10]);cx.beginPath();cx.arc(cxm,cy,R+14,0,7);cx.stroke();cx.setLineDash([]);
+  cx.fillStyle=dark.matches?"rgba(190,160,110,.14)":"rgba(215,185,130,.35)";cx.beginPath();cx.arc(cxm,cy,R,0,7);cx.fill();   // sand floor
+  cx.lineWidth=2;cx.strokeStyle=line;cx.beginPath();cx.arc(cxm,cy,R,0,7);cx.stroke();
+  cx.beginPath();cx.arc(cxm,cy,R+14,0,7);cx.stroke();                                   // prayer flags on a string around the ring
+  for(var f=0;f<28;f++){var fa=f/28*Math.PI*2+now/9000,fx=cxm+Math.cos(fa)*(R+14),fy=cy+Math.sin(fa)*(R+14);
+    cx.save();cx.translate(fx,fy);cx.rotate(fa-Math.PI/2);cx.fillStyle=FLAGS[f%5];cx.beginPath();cx.moveTo(-6,0);cx.lineTo(6,0);cx.lineTo(0,13+Math.sin(now/300+f)*1.5);cx.closePath();cx.fill();cx.restore()}
   cx.beginPath();cx.moveTo(cxm-R,cy);cx.lineTo(cxm+R,cy);cx.globalAlpha=.4;cx.stroke();cx.globalAlpha=1;
   var mid=cy-p*R*.9;
   for(var i=0;i<2;i++){
@@ -84,7 +111,7 @@ function draw(now){
     cx.fillStyle=B[i]>.35?COL[i]:"#C0392B";cx.fillRect(cxm-bw/2,by,bw*Math.max(0,B[i]),8);
     cx.save();if(i&&!cpu){cx.translate(W/2,H/2);cx.rotate(Math.PI);cx.translate(-W/2,-H/2);by=H-26}
     cx.fillStyle=mute;cx.font="13px system-ui,sans-serif";cx.textAlign="left";
-    cx.fillText(names(i)+"  "+"●".repeat(w[i])+"○".repeat(2-w[i]),cxm-bw/2,i&&cpu?by+26:by+22-(i?0:34)+(i?0:0));
+    cx.fillText(names(i)+"  "+"●".repeat(w[i])+"○".repeat(Math.max(0,TW-w[i])),cxm-bw/2,i&&cpu?by+26:by+22-(i?0:34)+(i?0:0));
     cx.restore();
   }
   var s=Math.round(H*.045);
@@ -99,6 +126,8 @@ cv.addEventListener("pointerdown",function(e){
   else if((state==="round"||state==="match")&&now-over>500){
     if(state==="match"){state="setup";$("setup").style.display="flex"}else{round++;startRound()}}
 });
+levelRow("lv","","o");soundBtn();rec();
+[["Best of 3",2],["Best of 5",3]].forEach(function(o){var b=document.createElement("button");b.textContent=o[0];b.className=TW===o[1]?"":"o";b.onclick=function(){TW=o[1];[].forEach.call($("tw").children,function(c){c.className=c===b?"":"o"})};$("tw").appendChild(b)});
 $("c1").onclick=function(){startMatch(true)};$("c2").onclick=function(){startMatch(false)};
 addEventListener("resize",fit);fit();requestAnimationFrame(loop);
 if(/from=app/.test(location.search)){var bk=$("back");bk.href="app.html";bk.textContent="← Home"}

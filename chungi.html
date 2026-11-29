@@ -24,27 +24,44 @@ button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 label{display:flex;gap:10px;align-items:center;font-size:16px}
 #setup input{width:20px;height:20px}
 #go{font-size:20px;padding:12px 34px}
+.lnk{border:0!important;padding:0!important;min-width:0!important;font-size:14px!important;color:var(--mute)!important;background:none!important;text-decoration:underline;border-radius:0!important}
+[hidden]{display:none!important}
+.foot{color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
 <h1>Chungi</h1>
 <p class="sub" id="sc"></p>
 <div id="wrap"><canvas id="cv" aria-label="Chungi game. Tap to kick the ball."></canvas>
-<div id="setup"><p>Players</p><div class="row" id="np"></div><label><input type="checkbox" id="cpu"> Play against the computer</label><p id="hint"></p><button id="go" class="on">Start</button></div></div>
-<a href="kames.html" id="back">← Kames</a>
+<div id="setup"><p>Players</p><div class="row" id="np"></div><label><input type="checkbox" id="cpu"> Play against the computer</label><div class="row" id="lv" hidden></div><p id="hint"></p><button id="go" class="on">Start</button></div></div>
+<p class="foot"><a href="kames.html" id="back">← Kames</a> · <button class="lnk" id="snd"></button></p>
 <script>
 var $=function(i){return document.getElementById(i)};
+/* sound, haptics and computer level: shared by the Kames web games */
+var dark=matchMedia("(prefers-color-scheme:dark)");
+var KG=(function(){var muted=false,ac=null;try{muted=localStorage.getItem("kames.mute")==="1"}catch(e){}
+  return{beep:function(f,d,type,v){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();
+      o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.05;o.connect(g);g.connect(ac.destination);o.start();
+      g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}},
+    buzz:function(n){if(!muted&&navigator.vibrate)navigator.vibrate(n)},
+    isMuted:function(){return muted},
+    toggle:function(){muted=!muted;try{localStorage.setItem("kames.mute",muted?"1":"0")}catch(e){}return muted}}})();
+var LEVELS=["Easy","Normal","Hard"],level=1;
+try{var _l=localStorage.getItem("kames.level");if(_l!==null&&+_l>=0&&+_l<=2)level=+_l}catch(e){}
+function levelRow(id,onC,offC){var r=document.getElementById(id);LEVELS.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.className=level===i?onC:offC;
+  b.onclick=function(){level=i;try{localStorage.setItem("kames.level",i)}catch(e){}[].forEach.call(r.children,function(c,j){c.className=j===i?onC:offC})};r.appendChild(b)})}
+function soundBtn(){var b=document.getElementById("snd");function l(){b.textContent="Sound: "+(KG.isMuted()?"off":"on")}b.onclick=function(){KG.toggle();l()};l()}
 var BK="kames.chungi.best.v1";
 function getBest(){try{return +localStorage.getItem(BK)||0}catch(e){return 0}}
 function setBest(n){try{localStorage.setItem(BK,n)}catch(e){}}
 var cv=$("cv"),cx=cv.getContext("2d"),W,H,D,best=getBest();
 var cfg={n:1,cpu:false},P=[],turn=0,ROUNDS=3,dec=false,solo=true;
-var ball,score,state="ready",overAt=0,tap=null,pops=[],last=0;
+var ball,score,state="ready",overAt=0,tap=null,pops=[],last=0,mile=null,MS={10:"Nice!",25:"Great!",50:"Amazing!",100:"Legend!"};
 var COL=["#E8553D","#F2B134","#3DA5D9","#6BBF59","#C65BCF"];
 var dark=matchMedia("(prefers-color-scheme:dark)");
 function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()}
 function fit(){D=Math.min(devicePixelRatio||1,2);var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0)}
-function reset(){ball={x:W/2,y:H*.18,vx:0,vy:0,r:Math.min(W,H)*.07,a:0,w:0};score=0;pops=[];tap=null}
+function reset(){ball={x:W/2,y:H*.18,vx:0,vy:0,r:Math.min(W,H)*.07,a:0,w:0};score=0;pops=[];tap=null;mile=null}
 function cur(){return P[turn%P.length]}
 function lastTurn(){return turn+1>=P.length*ROUNDS}
 function info(){
@@ -56,10 +73,10 @@ function startMatch(){P=[];
   if(cfg.cpu)P.push({name:"Computer",cpu:true,tot:0});
   solo=P.length===1;turn=0;$("setup").style.display="none";startTurn()}
 function showSetup(){$("setup").style.display="flex";hint()}
-function hint(){var t=cfg.n+(cfg.cpu?1:0);$("hint").textContent=t===1?"Practice: one chungi, keep your best score.":t+" players, "+ROUNDS+" turns each. Most kicks in total wins."}
+function hint(){var t=cfg.n+(cfg.cpu?1:0);$("lv").hidden=!cfg.cpu;$("hint").textContent=t===1?"Practice: one chungi, keep your best score.":t+" players, "+ROUNDS+" turns each. Most kicks in total wins."}
 function buildSetup(){var r=$("np");[1,2,3,4].forEach(function(n){var b=document.createElement("button");b.textContent=n;
   b.onclick=function(){cfg.n=n;mark()};r.appendChild(b)});
-  $("cpu").onchange=function(){cfg.cpu=this.checked;hint()};$("go").onclick=startMatch;mark()}
+  $("cpu").onchange=function(){cfg.cpu=this.checked;hint()};$("go").onclick=startMatch;levelRow("lv","on","");soundBtn();mark()}
 function mark(){var bs=$("np").children;for(var i=0;i<4;i++)bs[i].className=cfg.n===i+1?"on":"";hint()}
 var G=function(){return H*1.9};
 function kick(px){
@@ -72,15 +89,16 @@ function kick(px){
   b.w=(Math.random()-.5)*14;
   score++;tap={x:px,t:0};
   pops.push({x:b.x,y:b.y+b.r,t:0,n:score});
-  if(navigator.vibrate)navigator.vibrate(12);
+  KG.buzz(12);KG.beep(440+Math.min(score,30)*12,.07,"triangle");
+  if(MS[score]){mile={t:0,txt:MS[score]};KG.beep(880,.28,"sine",.07)}
 }
-function end(){state="over";overAt=performance.now();
+function end(){state="over";overAt=performance.now();KG.buzz(40);KG.beep(120,.25,"sawtooth",.06);
   if(solo){if(score>best){best=score;setBest(best)}}else cur().tot+=score;info()}
 function step(dt){
   var b=ball;
   if(state==="play"){
     if(cur().cpu&&b.vy>0&&b.y>H*.6&&!dec){dec=true;
-      if(Math.random()>Math.min(.04+score*.012,.4))kick(b.x+(b.x-W/2)*.4+(Math.random()-.5)*30)}
+      if(Math.random()>Math.min([.10,.04,.015][level]+score*[.016,.012,.008][level],[.5,.4,.3][level]))kick(b.x+(b.x-W/2)*.4+(Math.random()-.5)*30)}
     if(b.vy<0)dec=false;
     b.vy+=G()*dt;
     b.vx*=1-.35*dt;                 // air drag on the light ball
@@ -94,6 +112,7 @@ function step(dt){
   }
   pops.forEach(function(p){p.t+=dt});pops=pops.filter(function(p){return p.t<.6});
   if(tap){tap.t+=dt;if(tap.t>.25)tap=null}
+  if(mile){mile.t+=dt;if(mile.t>1.2)mile=null}
 }
 function chungi(x,y,r,a,lean){
   cx.save();cx.translate(x,y);cx.rotate(a);
@@ -110,9 +129,20 @@ function chungi(x,y,r,a,lean){
   cx.fillStyle=css("--ink");cx.beginPath();cx.arc(0,0,r*.16,0,7);cx.fill();   // the knot
   cx.restore();
 }
+function scene(){
+  var dk=dark.matches,gy=H*.9,sky=cx.createLinearGradient(0,0,0,gy);
+  if(dk){sky.addColorStop(0,"#17123A");sky.addColorStop(1,"#4A2A55")}else{sky.addColorStop(0,"#FCE3C4");sky.addColorStop(1,"#F6F0F5")}
+  cx.fillStyle=sky;cx.fillRect(0,0,W,gy);
+  var pk=[[0,.78],[.12,.64],[.22,.72],[.36,.5],[.46,.66],[.58,.56],[.7,.7],[.82,.6],[.92,.72],[1,.66]];   // Himalayan skyline
+  cx.fillStyle=dk?"rgba(120,100,170,.35)":"rgba(140,120,170,.28)";cx.beginPath();cx.moveTo(0,gy);
+  pk.forEach(function(q){cx.lineTo(q[0]*W,q[1]*gy)});cx.lineTo(W,gy);cx.closePath();cx.fill();
+  cx.fillStyle=dk?"rgba(230,225,250,.55)":"rgba(255,255,255,.8)";
+  [[.36,.5],[.58,.56],[.82,.6],[.12,.64]].forEach(function(q){var x=q[0]*W,y=q[1]*gy;cx.beginPath();cx.moveTo(x,y);cx.lineTo(x-W*.035,y+gy*.05);cx.lineTo(x+W*.035,y+gy*.05);cx.closePath();cx.fill()});
+  cx.fillStyle=dk?"#3A2B52":"#EAD2A4";cx.fillRect(0,gy,W,H-gy);
+}
 function draw(){
   var ink=css("--ink"),mute=css("--mute"),line=css("--line"),b=ball;
-  cx.clearRect(0,0,W,H);
+  cx.clearRect(0,0,W,H);scene();
   // foot zone
   cx.setLineDash([6,8]);cx.strokeStyle=line;cx.lineWidth=1.5;
   cx.beginPath();cx.moveTo(14,H*.42);cx.lineTo(W-14,H*.42);cx.stroke();cx.setLineDash([]);
@@ -130,6 +160,7 @@ function draw(){
   cx.fillText(state==="ready"?"":score,W/2,H*.3);
   pops.forEach(function(p){cx.globalAlpha=1-p.t/.6;cx.font="300 "+Math.round(H*.035)+"px system-ui,sans-serif";
     cx.fillText("+1",p.x,p.y+22+p.t*40);cx.globalAlpha=1});
+  if(mile){cx.globalAlpha=Math.max(0,1-mile.t/1.2);cx.fillStyle=ink;cx.font="600 "+Math.round(H*.05)+"px system-ui,sans-serif";cx.fillText(mile.txt,W/2,H*.38-mile.t*30);cx.globalAlpha=1}
   cx.font="300 "+Math.round(H*.036)+"px system-ui,sans-serif";cx.fillStyle=mute;
   var nm=solo?"":cur().name;
   if(state==="ready"){cx.fillText(solo?"Tap to drop the chungi":nm+", tap to drop",W/2,H*.55);

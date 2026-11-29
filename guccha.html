@@ -31,6 +31,9 @@ canvas{display:block;width:100%;height:auto}
 .foot{color:var(--mute);font-size:13px;margin-top:26px}
 a{color:inherit}
 [hidden]{display:none!important}
+.lnk{border:0;padding:0;font:inherit;font-size:13px;color:var(--mute);background:none;text-decoration:underline;cursor:pointer}
+.opt{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.opt .pill{font-size:15px;padding:7px 15px;margin:2px}
 </style>
 </head>
 <body>
@@ -43,24 +46,25 @@ a{color:inherit}
     <div id="setup">
       <p>Guccha is a traditional Nepali marble game. Players flick a shooter marble to knock the marbles out of the circle.</p>
       <p class="strong">Press below the circle, pull back and let go to flick. Knock one out and shoot again. The most marbles wins.</p>
+      <p>Computer level</p><div class="opt" id="lv"></div><p>Marbles in the circle</p><div class="opt" id="mb"></div>
       <button class="pill on" id="vsCpu">Play the computer</button>
       <button class="pill" id="vs2">2 players, one phone</button>
     </div>
     <div id="over" hidden><strong id="overMsg"></strong><span style="color:var(--mute)">Tap to play again</span></div>
   </div>
   <p id="status">&nbsp;</p>
-  <p class="foot"><a href="kames.html" id="back">← Kames</a> · © <span class="yr" data-start="2026">2026</span> Kart Production. All rights reserved.</p>
+  <p class="foot"><a href="kames.html" id="back">← Kames</a> · <button class="lnk" id="snd"></button> · © <span class="yr" data-start="2026">2026</span> Kart Production. All rights reserved.</p>
 </main>
 <script>
 /* ---------- game rules and physics (kept free of the page so they can be tested) ---------- */
 var GUC=(function(){
   var COLORS=["#E8553D","#3DA5D9","#47B881","#F2B134","#9B6BD6","#E77FA6"];
-  function Game(w,h){
+  function Game(w,h,rows){
     this.w=w;this.h=h;this.cx=w/2;this.cy=h*0.40;this.R=Math.min(w*0.42,h*0.30);this.r=this.R/8;
     this.targets=[];this.shooter=null;this.moving=false;this.rest=0;
-    var i=0;
-    for(var row=0;row<4;row++){var n=4-row;for(var k=0;k<n;k++){
-      this.targets.push({x:this.cx+(k-(n-1)/2)*2.05*this.r,y:this.cy+(row-1.5)*2.05*.866*this.r,vx:0,vy:0,col:COLORS[i++%COLORS.length]});}}
+    var i=0;rows=rows||4;
+    for(var row=0;row<rows;row++){var n=rows-row;for(var k=0;k<n;k++){
+      this.targets.push({x:this.cx+(k-(n-1)/2)*2.05*this.r,y:this.cy+(row-(rows-1)/2)*2.05*.866*this.r,vx:0,vy:0,col:COLORS[i++%COLORS.length]});}}
     this.spawn();
   }
   Game.prototype.rad=function(b){return b===this.shooter?this.r*1.2:this.r};
@@ -105,6 +109,21 @@ var GUC=(function(){
 (function(){
   if(typeof document==="undefined")return;
   var $=function(i){return document.getElementById(i)};
+/* sound, haptics and computer level: shared by the Kames web games */
+var dark=matchMedia("(prefers-color-scheme:dark)"),ROWS=4;
+var KG=(function(){var muted=false,ac=null;try{muted=localStorage.getItem("kames.mute")==="1"}catch(e){}
+  return{beep:function(f,d,type,v){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();
+      o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.05;o.connect(g);g.connect(ac.destination);o.start();
+      g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}},
+    buzz:function(n){if(!muted&&navigator.vibrate)navigator.vibrate(n)},
+    isMuted:function(){return muted},
+    toggle:function(){muted=!muted;try{localStorage.setItem("kames.mute",muted?"1":"0")}catch(e){}return muted}}})();
+var LEVELS=["Easy","Normal","Hard"],level=1;
+try{var _l=localStorage.getItem("kames.level");if(_l!==null&&+_l>=0&&+_l<=2)level=+_l}catch(e){}
+function levelRow(id,onC,offC){var r=document.getElementById(id);LEVELS.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.className=level===i?onC:offC;
+  b.onclick=function(){level=i;try{localStorage.setItem("kames.level",i)}catch(e){}[].forEach.call(r.children,function(c,j){c.className=j===i?onC:offC})};r.appendChild(b)})}
+function soundBtn(){var b=document.getElementById("snd");function l(){b.textContent="Sound: "+(KG.isMuted()?"off":"on")}b.onclick=function(){KG.toggle();l()};l()}
+
   var cv=$("cv"),ctx=cv.getContext("2d"),W=cv.width,H=cv.height;
   var cpu=true,phase=0,turn=0,won=[0,0],g=null,aiming=null,overAt=0,aiT=0;
   var PCOL=["#E8553D","#3DA5D9"];
@@ -114,7 +133,7 @@ var GUC=(function(){
     $("s1").className=phase===1&&turn===1?"on":"";$("s0").className=phase===1&&turn===0?"on":"";
   }
   function status(t){$("status").textContent=t||"\u00a0"}
-  function start(c){cpu=c;won=[0,0];turn=0;g=new GUC.Game(W,H);phase=1;$("setup").hidden=true;$("over").hidden=true;paint();prompt()}
+  function start(c){cpu=c;won=[0,0];turn=0;g=new GUC.Game(W,H,ROWS);phase=1;$("setup").hidden=true;$("over").hidden=true;paint();prompt()}
   function prompt(){
     if(cpu&&turn===1){status("Computer is aiming…");clearTimeout(aiT);aiT=setTimeout(aiShoot,900)}
     else status(nm(turn)+": press below the circle, pull back and let go");
@@ -123,11 +142,11 @@ var GUC=(function(){
     if(phase!==1||!g||g.moving)return;
     g.shooter.x=g.cx+(Math.random()-.5)*g.R*1.4;
     var s=g.shooter,t=g.targets.reduce(function(a,b){return Math.hypot(b.x-s.x,b.y-s.y)<Math.hypot(a.x-s.x,a.y-s.y)?b:a});
-    g.fire(Math.atan2(t.y-s.y,t.x-s.x)+(Math.random()-.5)*.12,.6+Math.random()*.3);
-    status("Computer shoots…");
+    g.fire(Math.atan2(t.y-s.y,t.x-s.x)+(Math.random()-.5)*[.30,.12,.04][level],.6+Math.random()*.3);
+    status("Computer shoots…");KG.buzz(10);KG.beep(260,.09,"triangle");
   }
   function settle(){
-    var res=g.settle();won[turn]+=res.outs;
+    var res=g.settle();won[turn]+=res.outs;if(res.outs){KG.buzz(25);KG.beep(620+res.outs*60,.14,"sine",.06)}
     if(!g.targets.length){
       phase=2;var a=won[0],b=won[1],m=a===b?"A draw!":nm(a>b?0:1)+(cpu&&a>b?" win":" wins")+"!";
       if(cpu)try{var all=JSON.parse(localStorage.getItem("kames.scores.v1"))||{},s=all.guccha||{w:0,l:0,d:0};if(a===b)s.d++;else if(a>b)s.w++;else s.l++;all.guccha=s;localStorage.setItem("kames.scores.v1",JSON.stringify(all))}catch(e){}
@@ -149,10 +168,12 @@ var GUC=(function(){
   function release(e){
     if(!aiming)return;var a=aiming;aiming=null;
     var dx=a.d.x-a.c.x,dy=a.d.y-a.c.y,L=Math.hypot(dx,dy);
-    if(L>g.R*.12)g.fire(Math.atan2(dy,dx),Math.min(1,L/(g.R*2)));
+    if(L>g.R*.12){g.fire(Math.atan2(dy,dx),Math.min(1,L/(g.R*2)));KG.buzz(10);KG.beep(260,.09,"triangle")}
   }
   cv.addEventListener("pointerup",release);cv.addEventListener("pointercancel",function(){aiming=null});
   $("over").addEventListener("click",function(){if(Date.now()-overAt>500){phase=0;$("over").hidden=true;$("setup").hidden=false;status("");won=[0,0];paint()}});
+  levelRow("lv","pill on","pill");soundBtn();
+  [["10",4],["15",5]].forEach(function(o){var b=document.createElement("button");b.textContent=o[0];b.className=ROWS===o[1]?"pill on":"pill";b.onclick=function(){ROWS=o[1];[].forEach.call($("mb").children,function(c){c.className=c===b?"pill on":"pill"})};$("mb").appendChild(b)});
   $("vsCpu").onclick=function(){start(true)};$("vs2").onclick=function(){start(false)};
   /* drawing */
   function ball(x,y,r,col,ring){
@@ -161,9 +182,15 @@ var GUC=(function(){
     ctx.beginPath();ctx.arc(x-r*.32,y-r*.32,r*.28,0,7);ctx.fillStyle="rgba(255,255,255,.6)";ctx.fill();
   }
   var cs=getComputedStyle(document.documentElement);
+  var PEB=[];(function(){var q=7;function rnd(){q=(q*9301+49297)%233280;return q/233280}for(var i=0;i<46;i++)PEB.push([rnd(),rnd(),1.5+rnd()*3])})();
+  function earth(){
+    var dk=dark.matches,gr=ctx.createRadialGradient(W/2,H*.4,10,W/2,H*.4,H*.85);
+    gr.addColorStop(0,dk?"#4B3A5E":"#E9D3A9");gr.addColorStop(1,dk?"#2B2142":"#D3B27D");ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=dk?"rgba(255,255,255,.07)":"rgba(90,60,20,.10)";PEB.forEach(function(p){ctx.beginPath();ctx.arc(p[0]*W,p[1]*H,p[2],0,7);ctx.fill()});
+  }
   function draw(){
     var line=cs.getPropertyValue("--line").trim()||"#C9C3DB",mute=cs.getPropertyValue("--mute").trim()||"#6B6483",ink=cs.getPropertyValue("--ink").trim()||"#201A33";
-    ctx.clearRect(0,0,W,H);
+    ctx.clearRect(0,0,W,H);earth();
     if(g){
       ctx.beginPath();ctx.arc(g.cx,g.cy,g.R,0,7);ctx.fillStyle="rgba(128,120,160,.12)";ctx.fill();ctx.lineWidth=4;ctx.strokeStyle=line;ctx.stroke();
       var ly=g.shooter.y;ctx.setLineDash([10,12]);ctx.beginPath();ctx.moveTo(g.r,ly+g.r*1.8);ctx.lineTo(W-g.r,ly+g.r*1.8);ctx.lineWidth=2;ctx.strokeStyle=line;ctx.stroke();ctx.setLineDash([]);

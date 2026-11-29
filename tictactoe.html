@@ -21,6 +21,12 @@ button.p{font:inherit;border:1.5px solid var(--line);background:none;color:var(-
 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 a{color:var(--mute);font-size:14px}
 [hidden]{display:none!important}
+.sub{color:var(--mute);font-size:14px;text-align:center}
+#bd{background:#B8884E;padding:10px;border-radius:18px;gap:6px;box-shadow:0 0 0 4px #8A5A2B}
+.c{background:#EFD8A8;border:2px solid #8A5A2B;border-radius:10px;color:#201A33}
+.c.x{color:#C0392B;font-weight:600}.c.o{color:#B37A0C;font-weight:600}.c.wn{background:#F2B134;color:#201A33}.c.hn{box-shadow:inset 0 0 0 4px #2FAE63}
+@media (prefers-color-scheme:dark){#bd{background:#3B2B4A;box-shadow:0 0 0 4px #5E4F78}.c{background:#4A3328;border-color:#2E2018;color:#E9D8B8}.c.x{color:#FF8B7B}.c.o{color:#F2C85B}.c.wn{background:#F2B134;color:#201A33}.c i{color:#9C8A78}}
+.lnk{border:0;padding:0;font:inherit;font-size:14px;background:none;text-decoration:underline;color:var(--mute);cursor:pointer}
 </style>
 </head>
 <body>
@@ -28,53 +34,77 @@ a{color:var(--mute);font-size:14px}
 <p class="sub" id="sc"></p>
 <div id="setup" class="row" style="flex-direction:column;align-items:center;gap:12px">
   <div class="row"><button class="p" id="m0">2 players</button><button class="p" id="m1">vs Computer</button></div>
-  <div class="row" id="lv"><button class="p" id="e0">Easy</button><button class="p" id="e1">Hard</button></div>
+  <div class="row" id="lv"><button class="p" id="e0">Easy</button><button class="p" id="e1">Hard</button><button class="p" id="e2">Unbeatable</button></div>
+  <div class="row" id="fr"><button class="p" id="f0">You start</button><button class="p" id="f1">Computer starts</button></div>
   <input id="n1" maxlength="16" placeholder="Player one name (X)">
   <input id="n2" maxlength="16" placeholder="Player two name (O)">
   <button class="p on" id="go">Start</button>
 </div>
 <div id="game" hidden>
   <div id="st"></div>
+  <div id="ses" class="sub"></div>
   <div id="bd" style="margin:14px auto"></div>
-  <div class="row"><button class="p on" id="again" hidden>Play again</button><button class="p" id="mode">Mode</button></div>
+  <div class="row"><button class="p on" id="again" hidden>Play again</button><button class="p" id="ud">Undo</button><button class="p" id="hn">Hint</button><button class="p" id="mode">Mode</button></div>
 </div>
-<a href="kames.html" id="back">← Kames</a>
+<p class="sub"><a href="kames.html" id="back">← Kames</a> · <button class="lnk" id="snd"></button></p>
 <script>
 var $=function(i){return document.getElementById(i)};
+/* sound, haptics and computer level: shared by the Kames web games */
+var dark=matchMedia("(prefers-color-scheme:dark)");
+var KG=(function(){var muted=false,ac=null;try{muted=localStorage.getItem("kames.mute")==="1"}catch(e){}
+  return{beep:function(f,d,type,v){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();
+      o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.05;o.connect(g);g.connect(ac.destination);o.start();
+      g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}},
+    buzz:function(n){if(!muted&&navigator.vibrate)navigator.vibrate(n)},
+    isMuted:function(){return muted},
+    toggle:function(){muted=!muted;try{localStorage.setItem("kames.mute",muted?"1":"0")}catch(e){}return muted}}})();
+var LEVELS=["Easy","Normal","Hard"],level=1;
+try{var _l=localStorage.getItem("kames.level");if(_l!==null&&+_l>=0&&+_l<=2)level=+_l}catch(e){}
+function levelRow(id,onC,offC){var r=document.getElementById(id);LEVELS.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.className=level===i?onC:offC;
+  b.onclick=function(){level=i;try{localStorage.setItem("kames.level",i)}catch(e){}[].forEach.call(r.children,function(c,j){c.className=j===i?onC:offC})};r.appendChild(b)})}
+function soundBtn(){var b=document.getElementById("snd");function l(){b.textContent="Sound: "+(KG.isMuted()?"off":"on")}b.onclick=function(){KG.toggle();l()};l()}
 var SK="kames.scores.v1";
 function scores(){try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return{}}}
 function showScore(g){var e=$("sc"),s=scores()[g];if(e)e.textContent=s&&(s.w+s.l+s.d)?"Against the computer: won "+s.w+", lost "+s.l+", drew "+s.d:""}
 function addScore(g,o){var a=scores(),s=a[g]||{w:0,l:0,d:0};s[o]=(s[o]||0)+1;a[g]=s;try{localStorage.setItem(SK,JSON.stringify(a))}catch(e){}showScore(g)}
 
 var W=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-var B,cur,res,mode=0,hard=1,busy=0,names=["",""],M=["X","O"];
+var B,cur,res,mode=0,hard=1,busy=0,names=["",""],M=["X","O"],hist=[],winLine=[],hintCell=-1,sc=[0,0,0],first=0;
 function win(m){return W.some(function(w){return w.every(function(i){return B[i]===m})})}
 function free(){return B.map(function(v,i){return v?-1:i}).filter(function(i){return i>=0})}
 function fin(m,f){return f.filter(function(i){return W.some(function(w){return w.indexOf(i)>=0&&w.every(function(j){return j===i||B[j]===m})})})[0]}
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
-function cpu(){var f=free(),x;if(!hard)return pick(f);
+function cpu(){var f=free(),x;if(!hard)return pick(f);if(hard===2)return bestMove("O");
  x=fin("O",f);if(x!==undefined)return x;x=fin("X",f);if(x!==undefined)return x;
  if(f.indexOf(4)>=0)return 4;var c=f.filter(function(i){return i%2===0});return c.length?pick(c):pick(f)}
-function draw(){var h="";for(var i=0;i<9;i++)h+='<button class="c" data-i="'+i+'">'+(B[i]||"<i>"+(i+1)+"</i>")+"</button>";
+function wn(b,m){return W.some(function(w){return w.every(function(i){return b[i]===m})})}
+function mmv(b,m,me){var o=me==="X"?"O":"X";if(wn(b,me))return 1;if(wn(b,o))return-1;var f=[],i;for(i=0;i<9;i++)if(!b[i])f.push(i);if(!f.length)return 0;
+ var best=m===me?-2:2,nx=m==="X"?"O":"X";f.forEach(function(j){b[j]=m;var v=mmv(b,nx,me);b[j]="";if(m===me?v>best:v<best)best=v});return best}
+function bestMove(mark){var f=free(),bs=-9,mv=[],nx=mark==="X"?"O":"X";f.forEach(function(i){B[i]=mark;var v=mmv(B,nx,mark);B[i]="";if(v>bs){bs=v;mv=[i]}else if(v===bs)mv.push(i)});return pick(mv)}
+function draw(){var h="";for(var i=0;i<9;i++)h+='<button class="c'+(B[i]==="X"?" x":B[i]==="O"?" o":"")+(winLine.indexOf(i)>=0?" wn":"")+(i===hintCell?" hn":"")+'" data-i="'+i+'">'+(B[i]||"<i>"+(i+1)+"</i>")+"</button>";
  $("bd").innerHTML=h;
  $("st").textContent=res||names[cur]+" ["+M[cur]+"], your move";
- $("again").hidden=!res}
-function play(i){if(res||B[i])return;B[i]=M[cur];busy=0;
+ $("again").hidden=!res;$("ses").textContent=names[0]+" "+sc[0]+" · "+names[1]+" "+sc[1]+" · Draws "+sc[2]}
+function play(i){if(res||B[i])return;B[i]=M[cur];busy=0;hist.push(i);hintCell=-1;KG.buzz(10);KG.beep(cur?330:440,.07,"triangle");
+ if(win(M[cur])){winLine=W.filter(function(w){return w.every(function(j){return B[j]===M[cur]})})[0]||[];sc[cur]++;KG.buzz(30);KG.beep(mode&&cur?200:784,.35,"sine",.07)}
  if(win(M[cur]))res=(mode&&cur===1)?"Computer wins! Better luck next time.":"Congratulations, "+names[cur]+" wins!";
- else if(!free().length)res="It's a draw!";
+ else if(!free().length){res="It's a draw!";sc[2]++}
  else{cur=1-cur;if(mode&&cur===1){busy=1;setTimeout(function(){play(cpu())},500)}}
  if(res&&mode)addScore("ttt",res.indexOf("Computer")===0?"l":res.indexOf("draw")>=0?"d":"w");
  draw()}
 function start(){names=[$("n1").value.trim()||(mode?"Player":"Player 1"),mode?"Computer":($("n2").value.trim()||"Player 2")];
- B=Array(9).fill("");cur=0;res="";busy=0;$("setup").hidden=true;$("game").hidden=false;draw()}
+ B=Array(9).fill("");cur=(mode&&first)?1:0;res="";busy=0;hist=[];winLine=[];hintCell=-1;$("setup").hidden=true;$("game").hidden=false;draw();if(mode&&cur===1){busy=1;setTimeout(function(){play(cpu())},500)}}
 function ui(){$("m0").className="p"+(mode?"":" on");$("m1").className="p"+(mode?" on":"");$("lv").hidden=!mode;$("n2").hidden=!!mode;
- $("n1").placeholder=mode?"Your name (X)":"Player one name (X)";$("e0").className="p"+(hard?"":" on");$("e1").className="p"+(hard?" on":"")}
+ $("n1").placeholder=mode?"Your name (X)":"Player one name (X)";$("e0").className="p"+(hard===0?" on":"");$("e1").className="p"+(hard===1?" on":"");$("e2").className="p"+(hard===2?" on":"");$("fr").hidden=!mode;$("f0").className="p"+(first?"":" on");$("f1").className="p"+(first?" on":"")}
 $("bd").onclick=function(e){var b=e.target.closest(".c");if(!b||busy)return;if(mode&&cur===1)return;play(+b.dataset.i)};
 $("m0").onclick=function(){mode=0;ui()};$("m1").onclick=function(){mode=1;ui()};
-$("e0").onclick=function(){hard=0;ui()};$("e1").onclick=function(){hard=1;ui()};
-$("go").onclick=start;$("again").onclick=start;
+$("e0").onclick=function(){hard=0;ui()};$("e1").onclick=function(){hard=1;ui()};$("e2").onclick=function(){hard=2;ui()};$("f0").onclick=function(){first=0;ui()};$("f1").onclick=function(){first=1;ui()};
+$("go").onclick=function(){sc=[0,0,0];start()};$("again").onclick=start;
 $("mode").onclick=function(){$("game").hidden=true;$("setup").hidden=false};
-ui();
+$("ud").onclick=function(){if(res||busy||!hist.length)return;do{var i=hist.pop();B[i]="";cur=1-cur}while(mode&&cur===1&&hist.length);hintCell=-1;winLine=[];draw();
+ if(mode&&cur===1){busy=1;setTimeout(function(){play(cpu())},500)}};
+$("hn").onclick=function(){if(res||busy||(mode&&cur===1))return;hintCell=bestMove(M[cur]);draw()};
+soundBtn();ui();
 if(/from=app/.test(location.search)){var bk=document.getElementById("back");if(bk){bk.href="app.html";bk.textContent="← Home"}}
 showScore("ttt");
 </script>

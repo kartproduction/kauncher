@@ -14,14 +14,19 @@ h1{font-weight:300;font-size:32px;letter-spacing:-.03em}
 #st{color:var(--mute);min-height:1.5em;text-align:center}
 #bd{display:grid;grid-template-columns:repeat(8,1fr);width:min(92vw,440px);aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 0 0 2px var(--line)}
 .s{display:flex;align-items:center;justify-content:center;font-size:min(9vw,44px);position:relative;user-select:none;cursor:pointer;line-height:1}
-.l{background:#CFC8E6}.d{background:#8F84BD}
-.s.sel{background:#7b6cff}.s.lm{box-shadow:inset 0 0 0 100px rgba(255,216,74,.4)}.s.ck{box-shadow:inset 0 0 0 100px rgba(255,64,64,.55)}
+.l{background:#EFD8A8}.d{background:#B07F4B}
+.s.sel{background:#F2B134}.s.hn{box-shadow:inset 0 0 0 4px #2FAE63}.s.lm{box-shadow:inset 0 0 0 100px rgba(255,216,74,.4)}.s.ck{box-shadow:inset 0 0 0 100px rgba(255,64,64,.55)}
 .s.t::after{content:"";width:28%;height:28%;border-radius:50%;background:rgba(32,26,51,.35);position:absolute}
 .w{color:#fff;text-shadow:0 0 2px #000,0 0 3px #000}.b{color:#1a1530}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 button{font:inherit;border:1.5px solid var(--line);background:none;color:var(--ink);border-radius:999px;padding:9px 18px;cursor:pointer}
 button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 a{color:var(--mute);font-size:14px}
+#bd{box-shadow:0 0 0 6px #8A5A2B,0 0 0 8px var(--line)}
+@media (prefers-color-scheme:dark){.l{background:#7A5A45}.d{background:#4A3328}.b{color:#120D1F;text-shadow:0 0 2px #E9D8B8}}
+#cap{color:var(--mute);font-size:15px;min-height:2.6em;text-align:center;line-height:1.5}
+.lnk{border:0!important;padding:0!important;font-size:14px!important;background:none!important;text-decoration:underline;color:var(--mute)!important;cursor:pointer}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -31,10 +36,25 @@ a{color:var(--mute);font-size:14px}
 <div class="row" id="lv"><button id="e0">Easy</button><button id="e1">Hard</button></div>
 <div id="st"></div>
 <div id="bd"></div>
-<div class="row"><button id="ng">New game</button></div>
-<a href="kames.html" id="back">← Kames</a>
+<div id="cap"></div>
+<div class="row"><button id="ud">Undo</button><button id="hn">Hint</button><button id="ng">New game</button></div>
+<p class="sub"><a href="kames.html" id="back">← Kames</a> · <button class="lnk" id="snd"></button></p>
 <script>
 var $=function(i){return document.getElementById(i)};
+/* sound, haptics and computer level: shared by the Kames web games */
+var dark=matchMedia("(prefers-color-scheme:dark)");
+var KG=(function(){var muted=false,ac=null;try{muted=localStorage.getItem("kames.mute")==="1"}catch(e){}
+  return{beep:function(f,d,type,v){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();
+      o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.05;o.connect(g);g.connect(ac.destination);o.start();
+      g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}},
+    buzz:function(n){if(!muted&&navigator.vibrate)navigator.vibrate(n)},
+    isMuted:function(){return muted},
+    toggle:function(){muted=!muted;try{localStorage.setItem("kames.mute",muted?"1":"0")}catch(e){}return muted}}})();
+var LEVELS=["Easy","Normal","Hard"],level=1;
+try{var _l=localStorage.getItem("kames.level");if(_l!==null&&+_l>=0&&+_l<=2)level=+_l}catch(e){}
+function levelRow(id,onC,offC){var r=document.getElementById(id);LEVELS.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.className=level===i?onC:offC;
+  b.onclick=function(){level=i;try{localStorage.setItem("kames.level",i)}catch(e){}[].forEach.call(r.children,function(c,j){c.className=j===i?onC:offC})};r.appendChild(b)})}
+function soundBtn(){var b=document.getElementById("snd");function l(){b.textContent="Sound: "+(KG.isMuted()?"off":"on")}b.onclick=function(){KG.toggle();l()};l()}
 var SK="kames.scores.v1";
 function scores(){try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return{}}}
 function showScore(g){var e=$("sc"),s=scores()[g];if(e)e.textContent=s&&(s.w+s.l+s.d)?"Against the computer: won "+s.w+", lost "+s.l+", drew "+s.d:""}
@@ -81,23 +101,28 @@ function best(S,hard){var ms=legal(S).sort(function(){return Math.random()-.5}),
  if(!hard)return caps.length&&Math.random()<.5?caps[0]:ms[0];
  var bm=ms[0],bv=-1e9,i,v;for(i=0;i<ms.length;i++){v=-nm(make(S,ms[i]),2,-1e9,1e9);if(v>bv){bv=v;bm=ms[i]}}return bm}
 
-var S,sel=-1,last=null,mode=0,hard=1,over=0,busy=0,moves=[];
+var S,sel=-1,last=null,mode=0,hard=1,over=0,busy=0,moves=[],hist=[],hintMv=null;
 function draw(){moves=legal(S);over=!moves.length;var ck=chk(S),w=S.t==="w",kp=S.b.indexOf(w?"K":"k"),h="",s,p,cl;
  for(s=0;s<64;s++){p=S.b[s];cl="s "+((s>>3)+(s&7)&1?"d":"l");
-  if(last&&(s===last.f||s===last.t))cl+=" lm";if(s===sel)cl+=" sel";if(ck&&s===kp)cl+=" ck";
+  if(last&&(s===last.f||s===last.t))cl+=" lm";if(hintMv&&(s===hintMv.f||s===hintMv.t))cl+=" hn";if(s===sel)cl+=" sel";if(ck&&s===kp)cl+=" ck";
   if(sel>=0&&moves.some(function(m){return m.f===sel&&m.t===s}))cl+=" t";
   h+='<div class="'+cl+'" data-s="'+s+'">'+(p?'<span class="'+(isW(p)?"w":"b")+'">'+GL[p.toLowerCase()]+"\uFE0E</span>":"")+"</div>"}
- $("bd").innerHTML=h;
+ $("bd").innerHTML=h;caps();
  $("st").textContent=over?(ck?"Checkmate — "+(w?"Black":"White")+" wins":"Stalemate — draw"):(w?"White":"Black")+" to move"+(ck?" (check!)":"");
  $("m0").className=mode?"":"on";$("m1").className=mode?"on":"";$("lv").style.display=mode?"":"none";$("e0").className=hard?"":"on";$("e1").className=hard?"on":""}
-function play(mv){busy=0;S=make(S,mv);last=mv;sel=-1;draw();if(over&&mode)addScore("chess",chk(S)?(S.t==="b"?"w":"l"):"d");
+function caps(){var cnt={},s,p,ST={p:8,n:2,b:2,r:2,q:1},t,adv=0,lw="",lb="";for(s=0;s<64;s++){p=S.b[s];if(p){cnt[p]=(cnt[p]||0)+1;adv+=(isW(p)?1:-1)*V[p.toLowerCase()]}}
+ "qrbnp".split("").forEach(function(t){var mb=Math.max(0,ST[t]-(cnt[t]||0)),mw=Math.max(0,ST[t]-(cnt[t.toUpperCase()]||0));lw+=Array(mb+1).join(GL[t]);lb+=Array(mw+1).join(GL[t])});
+ adv=Math.round(adv/100);$("cap").textContent="White has taken: "+(lw||"nothing yet")+(adv>0?"  (+"+adv+")":"")+"\nBlack has taken: "+(lb||"nothing yet")+(adv<0?"  (+"+(-adv)+")":"");$("cap").style.whiteSpace="pre-line"}
+function play(mv){busy=0;hist.push({S:S,last:last});hintMv=null;var cp=S.b[mv.t]||mv.ep;S=make(S,mv);last=mv;sel=-1;draw();KG.buzz(cp?25:10);KG.beep(cp?220:420,.07,"triangle");if(chk(S))KG.beep(660,.15,"square",.04);if(over)KG.beep(523,.4,"sine",.07);if(over&&mode)addScore("chess",chk(S)?(S.t==="b"?"w":"l"):"d");
  if(mode&&!over&&S.t==="b"){busy=1;setTimeout(function(){play(best(S,hard))},350)}}
-function newGame(){busy=0;S=init();sel=-1;last=null;draw()}
+function newGame(){busy=0;S=init();sel=-1;last=null;hist=[];hintMv=null;draw()}
 $("bd").onclick=function(e){var el=e.target.closest(".s");if(!el||busy||over)return;var s=+el.dataset.s,p=S.b[s],mv;
  if(sel>=0){mv=moves.filter(function(m){return m.f===sel&&m.t===s})[0];if(mv){play(mv);return}}
  sel=(p&&isW(p)===(S.t==="w")&&!(mode&&S.t==="b"))?s:-1;draw()};
 $("m0").onclick=function(){mode=0;newGame()};$("m1").onclick=function(){mode=1;newGame()};
-$("e0").onclick=function(){hard=0;newGame()};$("e1").onclick=function(){hard=1;newGame()};$("ng").onclick=newGame;
+$("e0").onclick=function(){hard=0;newGame()};$("e1").onclick=function(){hard=1;newGame()};$("ng").onclick=newGame;soundBtn();
+$("ud").onclick=function(){if(busy||over||!hist.length)return;var h=hist.pop();if(mode&&h.S.t==="b"&&hist.length)h=hist.pop();S=h.S;last=h.last;sel=-1;hintMv=null;draw()};
+$("hn").onclick=function(){if(busy||over||(mode&&S.t==="b"))return;hintMv=best(S,1);draw()};
 newGame();
 if(/from=app/.test(location.search)){var bk=document.getElementById("back");if(bk){bk.href="app.html";bk.textContent="← Home"}}
 showScore("chess");

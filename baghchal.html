@@ -26,6 +26,11 @@ svg{width:min(92vw,440px);height:auto;background:var(--surface);border-radius:22
 .ln{stroke:var(--line);stroke-width:3;fill:none}.pt{fill:var(--line)}
 .gt{fill:#F3F1F8;stroke:var(--ink);stroke-width:3}.tg{fill:#E0861F;stroke:var(--ink);stroke-width:3}
 .sl{fill:none;stroke:var(--accent);stroke-width:5}.dt{fill:var(--accent);opacity:.7}
+svg{background:#EADFC8}.ln{stroke:#B59A6B}.pt{fill:#B59A6B}
+@media (prefers-color-scheme:dark){svg{background:#2E2438}.ln{stroke:#5E4F78}.pt{fill:#5E4F78}}
+.lm{fill:none;stroke:#E0A526;stroke-width:4;opacity:.85}.hn{fill:none;stroke:#2FAE63;stroke-width:6}
+@keyframes pu{50%{opacity:.35}}.hn{animation:pu 1s infinite}
+.lnk{border:0!important;padding:0!important;font-size:14px!important;background:none!important;text-decoration:underline;color:var(--mute)!important;cursor:pointer}
 .lt{font-size:26px;font-weight:600;text-anchor:middle;dominant-baseline:central;fill:#201A33;pointer-events:none}
 </style>
 </head>
@@ -39,18 +44,32 @@ svg{width:min(92vw,440px);height:auto;background:var(--surface);border-radius:22
 <div id="st"></div>
 <svg id="bd" viewBox="0 0 500 500" role="img" aria-label="Bagh-chal board"></svg>
 <div class="sub" id="ct"></div>
-<div class="row"><button id="ng" class="on">New game</button></div>
-<p class="foot"><a href="kames.html" id="back">← Kames</a> · © 2026 Kart Production. All rights reserved.</p>
+<div class="row"><button id="ud">Undo</button><button id="hn">Hint</button><button id="ng" class="on">New game</button></div>
+<p class="foot"><a href="kames.html" id="back">← Kames</a> · <button class="lnk" id="snd"></button> · © 2026 Kart Production. All rights reserved.</p>
 </main>
 <script>
 var $=function(i){return document.getElementById(i)};
+/* sound, haptics and computer level: shared by the Kames web games */
+var dark=matchMedia("(prefers-color-scheme:dark)");
+var KG=(function(){var muted=false,ac=null;try{muted=localStorage.getItem("kames.mute")==="1"}catch(e){}
+  return{beep:function(f,d,type,v){if(muted)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();var o=ac.createOscillator(),g=ac.createGain();
+      o.type=type||"sine";o.frequency.value=f;g.gain.value=v||.05;o.connect(g);g.connect(ac.destination);o.start();
+      g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}},
+    buzz:function(n){if(!muted&&navigator.vibrate)navigator.vibrate(n)},
+    isMuted:function(){return muted},
+    toggle:function(){muted=!muted;try{localStorage.setItem("kames.mute",muted?"1":"0")}catch(e){}return muted}}})();
+var LEVELS=["Easy","Normal","Hard"],level=1;
+try{var _l=localStorage.getItem("kames.level");if(_l!==null&&+_l>=0&&+_l<=2)level=+_l}catch(e){}
+function levelRow(id,onC,offC){var r=document.getElementById(id);LEVELS.forEach(function(n,i){var b=document.createElement("button");b.textContent=n;b.className=level===i?onC:offC;
+  b.onclick=function(){level=i;try{localStorage.setItem("kames.level",i)}catch(e){}[].forEach.call(r.children,function(c,j){c.className=j===i?onC:offC})};r.appendChild(b)})}
+function soundBtn(){var b=document.getElementById("snd");function l(){b.textContent="Sound: "+(KG.isMuted()?"off":"on")}b.onclick=function(){KG.toggle();l()};l()}
 var SK="kames.scores.v1";
 function scores(){try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return{}}}
 function showScore(g){var e=$("sc"),s=scores()[g];if(e)e.textContent=s&&(s.w+s.l+s.d)?"Against the computer: won "+s.w+", lost "+s.l+", drew "+s.d:""}
 function addScore(g,o){var a=scores(),s=a[g]||{w:0,l:0,d:0};s[o]=(s[o]||0)+1;a[g]=s;try{localStorage.setItem(SK,JSON.stringify(a))}catch(e){}showScore(g)}
 
 if(/from=app/.test(location.search)){$("back").href="app.html";$("back").textContent="← Home"}
-var S,GT,sel=-1,mode=1,side="G",hard=1,over="",busy=0;
+var S,GT,sel=-1,mode=1,side="G",hard=1,over="",busy=0,hist=[],lastMv=null,hintMv=null;
 var D4=[[1,0],[-1,0],[0,1],[0,-1]],D8=D4.concat([[1,1],[1,-1],[-1,1],[-1,-1]]);
 function dirs(i){return((i/5|0)+i%5)%2===0?D8:D4}
 function ok(r,c){return r>=0&&r<5&&c>=0&&c<5}
@@ -69,33 +88,42 @@ function ai(){var goat=GT,ms=gen(S,goat);if(!ms.length)return null;
   if(goat){sc=-tm.filter(function(x){return x.x!==undefined}).length*20-tm.length}else sc=(m.x!==undefined?100:0)+tm.length;
   sc+=Math.random();if(sc>bs){bs=sc;best=m}});return best}
 function checkEnd(){if(S.cp>=5)over="Tigers win! Five goats were captured.";else if(!gen(S,GT).length)over=GT?"Tigers win! The goats cannot move.":"Goats win! Every tiger is trapped."}
-function play(m){S=app(S,m,GT);sel=-1;GT=!GT;checkEnd();draw();if(over&&mode)addScore("bagh",(over.indexOf("Goats")===0)===(side==="G")?"w":"l");
+function play(m){hist.push({S:S,GT:GT,last:lastMv});hintMv=null;lastMv=m;KG.buzz(m.x!==undefined?30:10);KG.beep(m.x!==undefined?200:m.f<0?340:430,.08,"triangle");S=app(S,m,GT);sel=-1;GT=!GT;checkEnd();draw();if(over)KG.beep(660,.4,"sine",.07);if(over&&mode)addScore("bagh",(over.indexOf("Goats")===0)===(side==="G")?"w":"l");
  if(!over&&isCpu(GT)){busy=1;setTimeout(function(){busy=0;var a=ai();if(a)play(a)},500)}}
 function click(i){if(busy||over||isCpu(GT))return;var goat=GT,ms=gen(S,goat),m;
  if(goat&&S.gl>0){m=ms.filter(function(x){return x.t===i})[0];if(m)play(m);return}
  m=sel>=0&&ms.filter(function(x){return x.f===sel&&x.t===i})[0];if(m){play(m);return}
  sel=(S.b[i]===(goat?1:2)&&ms.some(function(x){return x.f===i}))?i:-1;draw()}
+function mark(k,x,y){var I="#201A33";
+ return k===1?'<path d="M'+(x-18)+' '+(y-14)+'q-8 -14 2 -20M'+(x+18)+' '+(y-14)+'q8 -14 -2 -20" fill="none" stroke="'+I+'" stroke-width="4" stroke-linecap="round"/><circle cx="'+(x-9)+'" cy="'+(y-3)+'" r="3.5" fill="'+I+'"/><circle cx="'+(x+9)+'" cy="'+(y-3)+'" r="3.5" fill="'+I+'"/><path d="M'+(x-6)+' '+(y+10)+'q6 5 12 0" fill="none" stroke="'+I+'" stroke-width="3" stroke-linecap="round"/>'
+ :'<path d="M'+(x-16)+' '+(y-14)+'l9 7M'+(x+16)+' '+(y-14)+'l-9 7M'+x+' '+(y-20)+'v10M'+(x-20)+' '+(y+2)+'l8 2M'+(x+20)+' '+(y+2)+'l-8 2" stroke="'+I+'" stroke-width="3.5" stroke-linecap="round"/><circle cx="'+(x-9)+'" cy="'+(y+3)+'" r="3.5" fill="'+I+'"/><circle cx="'+(x+9)+'" cy="'+(y+3)+'" r="3.5" fill="'+I+'"/><path d="M'+(x-6)+' '+(y+13)+'l6 4 6 -4" fill="none" stroke="'+I+'" stroke-width="3" stroke-linecap="round"/>'}
+function ring(i,cls,r){return'<circle class="'+cls+'" cx="'+(50+100*(i%5))+'" cy="'+(50+100*(i/5|0))+'" r="'+r+'"/>'}
 function ln(a,b,c,d){return'<line class="ln" x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'"/>'}
 function draw(){var h="",i,x,y,ms=gen(S,GT);
  for(i=0;i<5;i++)h+=ln(50,50+100*i,450,50+100*i)+ln(50+100*i,50,50+100*i,450);
  h+=ln(50,50,450,450)+ln(450,50,50,450)+ln(50,250,250,50)+ln(250,50,450,250)+ln(450,250,250,450)+ln(250,450,50,250);
  for(i=0;i<25;i++){x=50+100*(i%5);y=50+100*(i/5|0);
   if(!S.b[i])h+='<circle class="pt" cx="'+x+'" cy="'+y+'" r="8"/>';
-  else h+='<circle class="'+(S.b[i]===1?"gt":"tg")+'" cx="'+x+'" cy="'+y+'" r="30"/><text class="lt" x="'+x+'" y="'+y+'">'+(S.b[i]===1?"G":"T")+'</text>';
+  else h+='<circle class="'+(S.b[i]===1?"gt":"tg")+'" cx="'+x+'" cy="'+y+'" r="30"/>'+mark(S.b[i],x,y)+'';
   if(i===sel)h+='<circle class="sl" cx="'+x+'" cy="'+y+'" r="38"/>';
   if(sel>=0&&ms.some(function(m){return m.f===sel&&m.t===i}))h+='<circle class="dt" cx="'+x+'" cy="'+y+'" r="13"/>';
   h+='<circle data-i="'+i+'" cx="'+x+'" cy="'+y+'" r="44" fill="transparent"/>'}
+ if(lastMv){if(lastMv.f>=0)h+=ring(lastMv.f,"lm",36);h+=ring(lastMv.t,"lm",36)}
+ if(hintMv){if(hintMv.f>=0)h+=ring(hintMv.f,"hn",40);h+=ring(hintMv.t,"hn",40)}
  $("bd").innerHTML=h;
  $("st").textContent=over||(GT?"Goats":"Tigers")+(isCpu(GT)?" (computer) are thinking…":GT&&S.gl>0?": place a goat":": move a piece");
  $("ct").textContent="Goats left to place: "+S.gl+" · Goats captured: "+S.cp+" of 5";
  $("m0").className=mode?"":"on";$("m1").className=mode?"on":"";$("o").hidden=!mode;
  $("sg").className=side==="G"?"on":"";$("stg").className=side==="T"?"on":"";$("e0").className=hard?"":"on";$("e1").className=hard?"on":""}
-function newGame(){var b=Array(25).fill(0);[0,4,20,24].forEach(function(i){b[i]=2});S={b:b,gl:20,cp:0};GT=true;sel=-1;over="";busy=0;draw();
+function newGame(){hist=[];lastMv=null;hintMv=null;var b=Array(25).fill(0);[0,4,20,24].forEach(function(i){b[i]=2});S={b:b,gl:20,cp:0};GT=true;sel=-1;over="";busy=0;draw();
  if(isCpu(GT)){busy=1;setTimeout(function(){busy=0;var a=ai();if(a)play(a)},500)}}
 $("bd").onclick=function(e){var t=e.target.closest("[data-i]");if(t)click(+t.dataset.i)};
 $("m0").onclick=function(){mode=0;newGame()};$("m1").onclick=function(){mode=1;newGame()};
 $("sg").onclick=function(){side="G";newGame()};$("stg").onclick=function(){side="T";newGame()};
-$("e0").onclick=function(){hard=0;newGame()};$("e1").onclick=function(){hard=1;newGame()};$("ng").onclick=newGame;
+$("e0").onclick=function(){hard=0;newGame()};$("e1").onclick=function(){hard=1;newGame()};$("ng").onclick=newGame;soundBtn();
+$("ud").onclick=function(){if(busy||over||!hist.length)return;var h=hist.pop();while(mode===1&&isCpu(h.GT)&&hist.length)h=hist.pop();S=h.S;GT=h.GT;lastMv=h.last;sel=-1;hintMv=null;draw();
+ if(isCpu(GT)){busy=1;setTimeout(function(){busy=0;var a=ai();if(a)play(a)},500)}};
+$("hn").onclick=function(){if(busy||over||isCpu(GT))return;var h0=hard;hard=1;var m=ai();hard=h0;hintMv=m;draw()};
 newGame();
 showScore("bagh");
 </script>
