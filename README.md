@@ -34,7 +34,7 @@ By [Kart Production](https://kartproduction.github.io/kart/).
 - **Quick capture and search shortcuts:** tap Krite to open a new note straight away, hold Kord to start recording. In All apps, type `n buy milk` to save a note or `t 20` to start a 20 minute timer.
 - **Streak:** one missed day does not break your streak, at most once a week (you can turn this off). A small widget and an optional lock screen wallpaper show your streak.
 - **Kauncher in Nepali:** when your phone is set to Nepali, the app speaks Nepali almost everywhere.
-- **Kames:** Bagh-chal, chess, Chungi, Keshey, Ludo and Tic-Tac-Toe in one place, for friends, against the computer or on your own (Chungi supports one to four players, with an optional computer opponent). Kames remembers your wins, losses and draws against the computer, and your best Chungi score. Kames are only available when no focus session is running.
+- **Kames:** Bagh-chal, chess, Chungi, Guccha, Keshey, Ludo and Tic-Tac-Toe in one place, for friends, against the computer or on your own (Chungi supports one to four players, with an optional computer opponent). Guccha, the traditional Nepali marble game, has three computer levels and a choice of 10 or 15 marbles. Kames remembers your wins, losses and draws against the computer, and your best Chungi score. Kames are only available when no focus session is running.
 - **Nepali date and festivals (optional):** turn on "Show Nepali date and next festival" to see today's Bikram Sambat date and the next Nepali festival or public holiday, with names in English and Nepali. Built in, so it works offline. You can also save **Nepali birthdays and anniversaries** by Nepali date. They come back every year, and the next one within 30 days shows on the home screen. Dates work for Nepali years 2082 to 2088.
 - **Works with [Kalendar by Kasign](https://github.com/kartproduction/kalendar):** if it is installed, it appears in All apps. If not, a row there takes you to its download page.
 - **Suggests [Kutout](https://kartproduction.github.io/kutout/):** a free background remover that runs on your device. If it is not installed, a row in All apps takes you to its page.
@@ -49,7 +49,7 @@ By [Kart Production](https://kartproduction.github.io/kart/).
 | **Kotepad** | A simple notepad. Type notes or draw sketches, with undo and redo. Included in backups. |
 | **Kord** | A voice recorder. |
 | **Kamera** | A camera for photos and video, with pinch or button zoom. |
-| **Kames** | Bagh-chal, chess, Chungi, Keshey, Ludo and Tic-Tac-Toe. |
+| **Kames** | Bagh-chal, chess, Chungi, Guccha, Keshey, Ludo and Tic-Tac-Toe. |
 
 On Android these are built in. Photos, videos, recordings, notes and sketches are kept inside Kauncher, and you can save photos, videos and recordings to your phone's gallery or music folder. The same tools also run in a browser at the links on the official page.
 
@@ -93,6 +93,7 @@ kauncher/
 ├── baghchal.html         # Bagh-chal
 ├── chess.html            # chess
 ├── chungi.html           # Chungi
+├── guccha.html           # Guccha
 ├── keshey.html           # Keshey
 ├── ludo.html             # Ludo
 ├── tictactoe.html        # Tic-Tac-Toe
