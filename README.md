@@ -34,7 +34,7 @@ By [Kart Production](https://kartproduction.github.io/kart/).
 - **Quick capture and search shortcuts:** tap Krite to open a new note straight away, hold Kord to start recording. In All apps, type `n buy milk` to save a note or `t 20` to start a 20 minute timer.
 - **Streak:** one missed day does not break your streak, at most once a week (you can turn this off). A small widget and an optional lock screen wallpaper show your streak.
 - **Kauncher in Nepali:** when your phone is set to Nepali, the app speaks Nepali almost everywhere.
-- **Kames:** Bagh-chal, chess, Chungi, Guccha, Keshey, Ludo and Tic-Tac-Toe in one place, for friends, against the computer or on your own (Chungi supports one to four players, with an optional computer opponent). Guccha, the traditional Nepali marble game, has three computer levels and a choice of 10 or 15 marbles. Kames remembers your wins, losses and draws against the computer, and your best Chungi score. Kames are only available when no focus session is running.
+- **Kames:** Bagh-chal, chess, Chungi, Guccha, Keshey, Ludo and Tic-Tac-Toe in one place, for friends, against the computer or on your own (Chungi supports one to four players, with an optional computer opponent). Guccha, the traditional Nepali marble game, has three computer levels and a choice of 10 or 15 marbles. Kames remembers your wins, losses and draws against the computer, and your best Chungi score. In the Android app, Kames shows the same pages as the website (built into the app, so they work offline and follow your Kauncher light or dark theme). Kames are only available when no focus session is running.
 - **Nepali date and festivals (optional):** turn on "Show Nepali date and next festival" to see today's Bikram Sambat date and the next Nepali festival or public holiday, with names in English and Nepali. Built in, so it works offline. You can also save **Nepali birthdays and anniversaries** by Nepali date. They come back every year, and the next one within 30 days shows on the home screen. Dates work for Nepali years 2082 to 2088.
 - **Works with [Kalendar by Kasign](https://github.com/kartproduction/kalendar):** if it is installed, it appears in All apps. If not, a row there takes you to its download page.
 - **Suggests [Kutout](https://kartproduction.github.io/kutout/):** a free background remover that runs on your device. If it is not installed, a row in All apps takes you to its page.
@@ -49,13 +49,14 @@ By [Kart Production](https://kartproduction.github.io/kart/).
 | **Kotepad** | A simple notepad. Type notes or draw sketches, with undo and redo. Included in backups. |
 | **Kord** | A voice recorder. |
 | **Kamera** | A camera for photos and video, with pinch or button zoom. |
-| **Kames** | Bagh-chal, chess, Chungi, Guccha, Keshey, Ludo and Tic-Tac-Toe. |
+| **Kames** | Bagh-chal, chess, Chungi, Guccha, Keshey, Ludo and Tic-Tac-Toe. The same web pages run in the app and in the browser. |
 
 On Android these are built in. Photos, videos, recordings, notes and sketches are kept inside Kauncher, and you can save photos, videos and recordings to your phone's gallery or music folder. The same tools also run in a browser at the links on the official page.
 
 ## Privacy
 
 - The Android app does **not** ask for internet permission.
+- Kames runs in a WebView that loads only files built into the app and blocks every other address.
 - It asks for the camera and microphone (for Kamera and Kord), permission to set the wallpaper, and permission to request app uninstalls (for long-press uninstall).
 - Usage access (optional) lets the weekly report, phone time cap and daily app limits work out how long you used your phone. Everything is worked out on your phone and nothing is uploaded.
 - Notifications are used for the Sunday weekly report and for the gentle nudge on the day you pass your phone time cap. Starting at boot lets Kauncher book the next report again after a restart. Do Not Disturb access is only used if you turn on "Do not disturb during focus". The alarm permission is only used to start a timer in your phone's clock app.
@@ -75,7 +76,7 @@ On Android these are built in. Photos, videos, recordings, notes and sketches ar
 | Android app | Kotlin and Jetpack Compose |
 | Camera and video | CameraX |
 | Build | Gradle (Android Gradle Plugin 8.5, Kotlin 2.0, Java 17) |
-| Web pages | Plain HTML, CSS and JavaScript, one file per tool |
+| Web pages | Plain HTML, CSS and JavaScript, one file per tool. Kames also runs inside the app in a WebView that loads only local files |
 | Hosting | GitHub Pages for the website and iPhone web app |
 | Builds and releases | GitHub Actions |
 
@@ -89,7 +90,7 @@ kauncher/
 ├── kotepad.html          # Kotepad in the browser
 ├── kord.html             # Kord in the browser
 ├── kamera.html           # Kamera in the browser
-├── kames.html            # Kames: pick a game
+├── kames.html            # Kames: pick a game (also bundled in the app under app/src/main/assets/kames/)
 ├── baghchal.html         # Bagh-chal
 ├── chess.html            # chess
 ├── chungi.html           # Chungi
