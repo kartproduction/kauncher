@@ -38,7 +38,8 @@ By [Kart Production](https://kartproduction.github.io/kart/).
 - **Nepali date and festivals (optional):** turn on "Show Nepali date and next festival" to see today's Bikram Sambat date and the next Nepali festival or public holiday, with names in English and Nepali. Built in, so it works offline. You can also save **Nepali birthdays and anniversaries** by Nepali date. They come back every year, and the next one within 30 days shows on the home screen. Dates work for Nepali years 2082 to 2088.
 - **Works with [Kalendar by Kasign](https://github.com/kartproduction/kalendar):** if it is installed, it appears in All apps. If not, a row there takes you to its download page.
 - **Suggests [Kutout](https://kartproduction.github.io/kutout/):** a free background remover that runs on your device. If it is not installed, a row in All apps takes you to its page.
-- **Calm by default:** on a new install, games, the Nepali date and app suggestions are off. Turn them on in Kettings under Extras.
+- **Suggests [Kalm](https://kartproduction.github.io/kalm/):** breathe, meditate and sleep. If it is not installed, a row in All apps takes you to its page. On iPhone it is listed under Suggested.
+- **Calm by default:** on a new install, games, the Nepali date and app suggestions (Kalendar, Kutout, Kalm, Mojeek) are off. Turn them on in Kettings under Extras.
 - **Updates:** Kettings > Help > Check for updates opens the official download page. To get updates automatically, you can follow this repository's releases with an app such as Obtainium.
 - **Privacy:** see [privacy.html](https://kartproduction.github.io/kauncher/privacy.html).
 
@@ -104,6 +105,7 @@ kauncher/
 ├── gradle.properties
 ├── .github/workflows/    # APK build and release
 ├── LICENSE
+├── changelog.html        # what is new in each version
 └── README.md
 ```
 
@@ -112,9 +114,13 @@ kauncher/
 These notes are for the maintainer.
 
 - The *Build APK* workflow unpacks `Kauncher.zip`, builds the APK with Gradle, and saves it as a downloadable build.
-- It publishes a release only when you push a tag such as `v4.6` or enter a version when running the workflow by hand. The tag must match `versionName` in the app, or the release is stopped.
+- It publishes a release only when you push a tag such as `v4.23` or enter a version when running the workflow by hand. The tag must match `versionName` in the app, or the release is stopped.
 - Official builds are signed with a private key stored in GitHub Secrets. The key is never in the repository. Without it (on your own computer), Gradle uses the normal local debug key.
 - Each update needs a higher `versionName` and `versionCode` in `app/build.gradle.kts`, or Android will not install it over the old version.
+
+## Changelog
+
+See the [changelog](https://kartproduction.github.io/kauncher/changelog.html).
 
 ## Contributing
 

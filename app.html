@@ -130,7 +130,7 @@ if(fetchS("freshInstall")===null){try{store("freshInstall",localStorage.length==
 var fresh=fetchS("freshInstall")==="1";
 var X;if(fetchS("showExtras")===null){X=!fresh;store("showExtras",X?"1":"0")}else X=fetchS("showExtras")==="1";
 function groupsNow(){return {"Make":["Notes","Freeform","Voice Memos","Camera","Music"],"Reference":["Photos","Files","Maps"],"Rest":["Phone","Messages","Mail"],
-  "Kauncher":(X?["Kames"]:[]).concat(["Focus log","Extras","Welcome guide","Check for updates","Send feedback","Privacy"]),"Suggested":X?["Mojeek","Kutout"]:[]}}
+  "Kauncher":(X?["Kames"]:[]).concat(["Focus log","Extras","Welcome guide","Check for updates","Send feedback","Privacy"]),"Suggested":X?["Mojeek","Kutout","Kalm"]:[]}}
 function lbl(a){return a==="Extras"?T("Extras: games and app suggestions")+": "+(X?T("On"):T("Off")):T(a)}
 function tick(){var d=new Date();$("time").textContent=d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}).replace(/\s?[AP]M/i,"");$("date").textContent=d.toLocaleDateString([],{weekday:"long",month:"long",day:"numeric"})}
 tick();setInterval(tick,15000);
@@ -201,7 +201,7 @@ document.addEventListener("touchstart",function(e){y0=e.touches[0].clientY},{pas
 document.addEventListener("touchend",function(e){var dy=e.changedTouches[0].clientY-y0;
   if(!$("drawer").classList.contains("open")&&dy<-70&&y0>window.innerHeight*.5&&!iv)openD();
   else if($("drawer").classList.contains("open")&&dy>110&&$("list").scrollTop===0)closeD()},{passive:true});
-var urls={"Notes":"mobilenotes://","Freeform":"freeform://","Voice Memos":"voicememos://","Music":"music://","Photos":"photos-redirect://","Files":"shareddocuments://","Maps":"maps://","Phone":"tel:","Messages":"sms:","Mail":"mailto:","Mojeek":"https://www.mojeek.com/support/smartphones/#ma","Kutout":"https://kartproduction.github.io/kutout/"};
+var urls={"Notes":"mobilenotes://","Freeform":"freeform://","Voice Memos":"voicememos://","Music":"music://","Photos":"photos-redirect://","Files":"shareddocuments://","Maps":"maps://","Phone":"tel:","Messages":"sms:","Mail":"mailto:","Mojeek":"https://www.mojeek.com/support/smartphones/#ma","Kutout":"https://kartproduction.github.io/kutout/","Kalm":"https://kartproduction.github.io/kalm/"};
 var own={"Krite":"kotepad.html?from=app","Ketch":"kotepad.html?from=app#sketch","Kord":"kord.html?from=app","Kamera":"kamera.html?from=app","Kames":"kames.html?from=app"};
 function flog(){try{var a=JSON.parse(localStorage.getItem("kauncher.focuslog"));return Array.isArray(a)?a:[]}catch(e){return[]}}
 function dk(t){return new Date(t).toLocaleDateString("en-CA")}
