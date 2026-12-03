@@ -63,6 +63,9 @@ function css(v){return getComputedStyle(document.documentElement).getPropertyVal
 function fit(){D=Math.min(devicePixelRatio||1,2);var r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*D;cv.height=H*D;cx.setTransform(D,0,0,D,0,0)}
 function reset(){ball={x:W/2,y:H*.18,vx:0,vy:0,r:Math.min(W,H)*.07,a:0,w:0};score=0;pops=[];tap=null;mile=null}
 function cur(){return P[turn%P.length]}
+function saveRec(){   // one person against the computer: keep a won / lost / drew record, like the other games
+  try{var a=JSON.parse(localStorage.getItem("kames.scores.v1"))||{},s=a.chungi||{w:0,l:0,d:0};
+    if(P[0].tot>P[1].tot)s.w++;else if(P[0].tot<P[1].tot)s.l++;else s.d++;a.chungi=s;localStorage.setItem("kames.scores.v1",JSON.stringify(a))}catch(e){}}
 function lastTurn(){return turn+1>=P.length*ROUNDS}
 function info(){
   if(solo){$("sc").textContent=best?"Best: "+best+" kicks":"Keep it in the air. Tap to kick.";return}
@@ -93,7 +96,7 @@ function kick(px){
   if(MS[score]){mile={t:0,txt:MS[score]};KG.beep(880,.28,"sine",.07)}
 }
 function end(){state="over";overAt=performance.now();KG.buzz(40);KG.beep(120,.25,"sawtooth",.06);
-  if(solo){if(score>best){best=score;setBest(best)}}else cur().tot+=score;info()}
+  if(solo){if(score>best){best=score;setBest(best)}}else{cur().tot+=score;if(lastTurn()&&cfg.cpu&&cfg.n===1)saveRec()}info()}
 function step(dt){
   var b=ball;
   if(state==="play"){
