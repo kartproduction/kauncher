@@ -100,9 +100,6 @@ kauncher/
 ├── ludo.html             # Ludo
 ├── tictactoe.html        # Tic-Tac-Toe
 ├── screenshots/          # pictures shown on the official page
-├── build.gradle.kts      # Gradle settings
-├── settings.gradle.kts
-├── gradle.properties
 ├── .github/workflows/    # APK build and release
 ├── LICENSE
 ├── changelog.html        # what is new in each version
