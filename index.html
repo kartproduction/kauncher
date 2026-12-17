@@ -1142,14 +1142,10 @@
             </div>
 
             <div class="space-y-4">
-<article class="p-6 rounded-3xl bg-white dark:bg-surface-900 border border-zinc-200 dark:border-zinc-800 space-y-2.5">
-<div class="flex items-center justify-between text-xs font-mono text-zinc-400"><span>VERSION 4.25</span><span class="text-emerald-500">CURRENT</span></div>
-<ul class="list-disc list-inside text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-1"><li>Small fixes and improvements.</li></ul>
-</article>
                 <article class="p-6 rounded-3xl bg-white dark:bg-surface-900 border border-zinc-200 dark:border-zinc-800 space-y-2.5">
                     <div class="flex items-center justify-between text-xs font-mono text-zinc-400">
                         <span>VERSION 4.25</span>
-                        
+                        <span class="text-emerald-500">CURRENT</span>
                     </div>
                     <h3 class="text-base font-semibold">Kames moved to its own app</h3>
                     <ul class="list-disc list-inside text-xs sm:text-sm text-zinc-600 dark:text-zinc-400 space-y-1">
@@ -2293,8 +2289,15 @@
                         recorder.start();
                         appState.webMediaRecorder = recorder;
                     }
-                } catch {
-                    // Fallback to local session recording if mic permission isn't granted
+                } catch (e) {
+                    appState.webMediaRecorder = null;
+                }
+                if (!appState.webMediaRecorder) {
+                    appState.webKordRecording = false;
+                    if (label) label.textContent = 'Start Recording';
+                    if (dot) dot.classList.remove('animate-ping');
+                    showToast('Microphone not available. Allow mic access and try again.');
+                    return;
                 }
 
                 appState.webKordTimer = setInterval(() => {
@@ -2323,21 +2326,53 @@
             }
         }
 
+        // Audio is kept in IndexedDB, because blob: links stop working after a reload
+        function kordStore(run) {
+            return new Promise((ok, no) => {
+                const open = indexedDB.open('kauncher-kord', 1);
+                open.onupgradeneeded = () => open.result.createObjectStore('clips');
+                open.onerror = () => no(open.error);
+                open.onsuccess = () => {
+                    const db = open.result, tx = db.transaction('clips', 'readwrite');
+                    const req = run(tx.objectStore('clips'));
+                    tx.oncomplete = () => { db.close(); ok(req && req.result); };
+                    tx.onerror = tx.onabort = () => { db.close(); no(tx.error); };
+                };
+            });
+        }
+
+        async function restoreKordAudio() {
+            for (const clip of appState.kordClips) {
+                if (!String(clip.audioUrl || '').startsWith('blob:')) continue;
+                const blob = await kordStore(store => store.get(clip.id)).catch(() => null);
+                clip.audioUrl = blob ? URL.createObjectURL(blob) : null;
+            }
+            const keep = new Set(appState.kordClips.map(c => c.id));
+            const keys = await kordStore(store => store.getAllKeys()).catch(() => []);
+            for (const key of keys || []) if (!keep.has(key)) await kordStore(store => store.delete(key)).catch(() => {});
+            renderKordClips();
+        }
+        window.addEventListener('load', restoreKordAudio);
+
         function finalizeWebKordClip() {
             const secs = Math.max(1, Math.round(appState.webKordElapsed));
-            const clipName = `Kord_Web_${String(appState.kordClipCount).padStart(3, '0')}.webm`;
+            const type = appState.webAudioChunks[0]?.type || 'audio/webm';
+            const ext = /mp4/.test(type) ? 'm4a' : /ogg/.test(type) ? 'ogg' : 'webm';
+            const clipName = `Kord_Web_${String(appState.kordClipCount).padStart(3, '0')}.${ext}`;
+            const clipId = String(Date.now());
             appState.kordClipCount += 1;
 
             let audioUrl = null;
             if (appState.webAudioChunks.length > 0) {
-                const blob = new Blob(appState.webAudioChunks, { type: 'audio/webm' });
+                const blob = new Blob(appState.webAudioChunks, { type });
                 audioUrl = URL.createObjectURL(blob);
+                kordStore(store => store.put(blob, clipId)).catch(() => showToast('Could not keep this clip. Download it now.'));
             }
 
             appState.kordClips.unshift({
-                id: String(Date.now()),
+                id: clipId,
                 name: clipName,
-                duration: `00:${String(secs).padStart(2, '0')}`,
+                duration: `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`,
                 audioUrl,
                 time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             });
@@ -2946,8 +2981,8 @@ function kordPause() {
             var id = (del.getAttribute('onclick').match(/'([^']+)'/) || [])[1], clip = (appState.kordClips || []).find(function (c) { return c.id === id; });
             if (!clip || !clip.audioUrl || del.previousElementSibling && del.previousElementSibling.dataset && del.previousElementSibling.dataset.dl) return;
             var a = document.createElement('a'); a.dataset.dl = '1'; a.href = clip.audioUrl; a.className = 'text-[11px] font-mono underline text-zinc-600 dark:text-zinc-300';
-            var ext = /audio\/mp4|m4a/.test(clip.audioUrl.slice(0, 40)) ? 'm4a' : /ogg/.test(clip.audioUrl.slice(0, 40)) ? 'ogg' : 'webm';
-            a.download = String(clip.name || 'kord').replace(/[^\w.-]+/g, '-') + '.' + ext; a.textContent = 'Download'; del.parentNode.insertBefore(a, del);
+            var full = String(clip.name || 'kord'), ext = (full.match(/\.(\w+)$/) || [])[1] || 'webm';
+            a.download = full.replace(/\.\w+$/, '').replace(/[^\w.-]+/g, '-') + '.' + ext; a.textContent = 'Download'; del.parentNode.insertBefore(a, del);
         });
         return r;
     };
