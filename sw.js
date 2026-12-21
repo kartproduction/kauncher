@@ -1,6 +1,6 @@
 // Kauncher offline cache.
-// Whenever you change any app file, raise the version below (kauncher-v3 -> kauncher-v4) so phones fetch the new files.
-const C='kauncher-v3',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+// Whenever you change any app file, raise the version below (kauncher-v4 -> kauncher-v4) so phones fetch the new files.
+const C='kauncher-v4',F=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
 // The web version loads Tailwind and the fonts from the internet. Keep a copy after the first visit so it also works offline.
 const CDN=/^https:\/\/(cdn\.tailwindcss\.com|fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com)\//;
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>Promise.all(F.map(u=>c.add(u).catch(()=>{})))));self.skipWaiting()});
