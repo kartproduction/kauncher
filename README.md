@@ -54,7 +54,7 @@ On Android these are built in. Photos, videos, recordings, notes and sketches ar
 
 ## Privacy
 
-- The Android app does **not** ask for internet permission.
+- Kauncher asks for internet only for the optional Weather line, which is off by default. When on, your typed city and its coordinates are sent to Open-Meteo. Calendar access is asked only if you turn on Calendar preview, and events stay on your phone.
 - It asks for the camera and microphone (for Kamera and Kord), permission to set the wallpaper, and permission to request app uninstalls (for long-press uninstall).
 - Usage access (optional) lets the weekly report, phone time cap and daily app limits work out how long you used your phone. Everything is worked out on your phone and nothing is uploaded.
 - Notifications are used for the Sunday weekly report and for the gentle nudge on the day you pass your phone time cap. Starting at boot lets Kauncher book the next report again after a restart. Do Not Disturb access is only used if you turn on "Do not disturb during focus". The alarm permission is only used to start a timer in your phone's clock app.
